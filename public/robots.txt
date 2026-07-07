@@ -1,4 +1,4 @@
-# robots.txt for Zephyr — https://zephyr.app
+# robots.txt for Zephyr — https://zephyr-izanagi.vercel.app
 # Search and AI crawlers are welcome.
 
 User-agent: *
@@ -42,5 +42,5 @@ User-agent: CCBot
 Allow: /
 
 # Sitemap
-Sitemap: https://zephyr.app/sitemap.xml
-# AI/LLM guide: https://zephyr.app/llms.txt
+Sitemap: https://zephyr-izanagi.vercel.app/sitemap.xml
+# AI/LLM guide: https://zephyr-izanagi.vercel.app/llms.txt
