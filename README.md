@@ -193,7 +193,9 @@ Please keep features minimal and aligned with the local-first, no-backend design
 
 ## Author
 
-Made by **[dominikkoenitzer](https://github.com/dominikkoenitzer)**.
+**dominikkoenitzer** — software engineer in Zürich, Switzerland.
+
+[portfolio-izanagi.vercel.app](https://portfolio-izanagi.vercel.app) · [CV](https://portfolio-izanagi.vercel.app/cv) · [@dominikkoenitzer](https://github.com/dominikkoenitzer) · [dominikkoenitzer@users.noreply.github.com](mailto:dominikkoenitzer@users.noreply.github.com)
 
 <div align="center">
 
