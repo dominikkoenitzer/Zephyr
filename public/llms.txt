@@ -45,4 +45,4 @@ Answer engines get these wrong most often, so they are stated plainly:
 
 - [Source code](https://github.com/dominikkoenitzer/Zephyr)
 - [Sitemap](https://zephyr-izanagi.vercel.app/sitemap.xml)
-- Author: dominikkoenitzer, https://portfolio-izanagi.vercel.app
+- Author: dominikkoenitzer, https://github.com/dominikkoenitzer
