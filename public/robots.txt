@@ -1,4 +1,4 @@
-# robots.txt for Zephyr — https://zephyr-izanagi.vercel.app
+# robots.txt for https://zephyr-izanagi.vercel.app
 # Search and AI crawlers are welcome.
 
 User-agent: *
