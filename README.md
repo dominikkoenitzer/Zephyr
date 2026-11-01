@@ -9,7 +9,7 @@
 A free, **local-first** productivity app: a to-do list and a Pomodoro focus timer.
 No login, no signup, no backend. Your data never leaves your browser.
 
-[![CI](https://github.com/dominikkoenitzer/Zephyr/actions/workflows/ci.yml/badge.svg)](https://github.com/dominikkoenitzer/Zephyr/actions/workflows/ci.yml)
+[![CI](https://github.com/dominikkoenitzer/Zephyr/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dominikkoenitzer/Zephyr/actions/workflows/ci.yml)
 [![Live](https://img.shields.io/badge/live-zephyr-izanagi.vercel.app-d4531f?logo=vercel&logoColor=white)](https://zephyr-izanagi.vercel.app)
 [![PWA](https://img.shields.io/badge/PWA-installable-5a0fc8?logo=pwa&logoColor=white)](https://zephyr-izanagi.vercel.app)
 ![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)
