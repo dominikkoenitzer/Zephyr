@@ -72,6 +72,29 @@ describe('localStorageService: failed saves', () => {
   });
 });
 
+describe('localStorageService: failed delete', () => {
+  it('reports a delete whose write fails and keeps the task', () => {
+    const t = localStorageService.addTask({ title: 'A' });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let result;
+    try {
+      result = localStorageService.deleteTask(t.id);
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(result).toBe(false);
+    expect(localStorageService.getTasks().map((task) => task.title)).toEqual(['A']);
+  });
+
+  it('reports a delete that was saved', () => {
+    const t = localStorageService.addTask({ title: 'A' });
+    expect(localStorageService.deleteTask(t.id)).toBe(true);
+  });
+});
+
 describe('localStorageService: ids', () => {
   it('gives two tasks made in the same millisecond different ids', () => {
     const a = localStorageService.addTask({ title: 'A' });
