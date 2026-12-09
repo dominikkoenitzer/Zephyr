@@ -148,6 +148,8 @@ export function readBackup(text) {
   const parsed = parseJson(text);
   if (!parsed.ok) return { ok: false, reason: 'unreadable' };
   if (!isValidBackup(parsed.value)) return { ok: false, reason: 'foreign' };
+  // A later version may lay its data out in a way this one would misread.
+  if (typeof parsed.value.version === 'number' && parsed.value.version > BACKUP_VERSION) return { ok: false, reason: 'unreadable' };
   if (!hasReadableData(parsed.value.data)) return { ok: false, reason: 'unreadable' };
   return { ok: true, backup: parsed.value };
 }
@@ -178,10 +180,11 @@ export function splitFileName(name, keep = 12, most = 20) {
 const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 /** One line for the toast after a merge: what the file added, zeros left out. */
-export function mergeSummary({ added, updated, sessions }) {
+export function mergeSummary({ added, updated, removed, sessions }) {
   const parts = [];
   if (added) parts.push(`${count(added, 'new task')}`);
   if (updated) parts.push(added ? `${updated} updated` : `${count(updated, 'task')} updated`);
+  if (removed) parts.push(added || updated ? `${removed} removed` : `${count(removed, 'task')} removed`);
   if (sessions) parts.push(count(sessions, 'new session'));
   return parts.length ? `${parts.join(', ')}.` : 'Nothing new in the file.';
 }
@@ -210,7 +213,7 @@ export const taskStamp = (task) =>
  * cleared, and one changed after it was cleared comes back. This device's
  * order is kept, the file's new tasks follow in the file's order.
  *
- * @returns {{ tasks: object[], cleared: object[], added: number, updated: number }}
+ * @returns {{ tasks: object[], cleared: object[], added: number, updated: number, removed: number }}
  */
 export function mergeTaskRecords(local, incoming) {
   const best = new Map();
@@ -237,6 +240,7 @@ export function mergeTaskRecords(local, incoming) {
   const placed = new Set();
   let added = 0;
   let updated = 0;
+  let removed = 0;
   local.tasks.forEach((task) => {
     if (typeof task?.id !== 'string' || shared.has(task.id)) {
       tasks.push(task);
@@ -246,7 +250,8 @@ export function mergeTaskRecords(local, incoming) {
     placed.add(task.id);
     const winner = best.get(task.id);
     if (winner.kind === 'task') tasks.push(winner.item);
-    if (winner.item !== task) updated += 1;
+    if (winner.kind === 'cleared') removed += 1;
+    else if (winner.item !== task) updated += 1;
   });
   incoming.tasks.forEach((task) => {
     if (placed.has(task.id)) return;
@@ -261,7 +266,7 @@ export function mergeTaskRecords(local, incoming) {
   const cleared = [...best.entries()]
     .filter(([id, winner]) => winner.kind === 'cleared' && !listed.has(id))
     .map(([, winner]) => winner.item);
-  return { tasks, cleared, added, updated };
+  return { tasks, cleared, added, updated, removed };
 }
 
 /** Sessions from both sides, matched by id (or start time), oldest first. */
@@ -291,8 +296,8 @@ const readJson = (raw, fallback) => {
  * other key are written only where this device has none, so a merge never
  * changes a choice made here.
  *
- * @returns {{ added: number, updated: number, sessions: number }} tasks added and
- *   updated, sessions added.
+ * @returns {{ added: number, updated: number, removed: number, sessions: number }} tasks
+ *   added, updated and removed, sessions added.
  */
 export function mergeBackup(backup) {
   const data = Object.fromEntries(
@@ -301,6 +306,7 @@ export function mergeBackup(backup) {
   const writes = {};
   let added = 0;
   let updated = 0;
+  let removed = 0;
   let sessions = 0;
 
   if (data[STORAGE_KEYS.TASKS] !== undefined) {
@@ -311,6 +317,7 @@ export function mergeBackup(backup) {
     writes[STORAGE_KEYS.TASKS] = JSON.stringify({ tasks: merged.tasks, cleared: merged.cleared, lastUpdated: Date.now() });
     added += merged.added;
     updated += merged.updated;
+    removed += merged.removed;
   }
 
   if (data[STORAGE_KEYS.FOCUS_SESSIONS] !== undefined) {
@@ -337,7 +344,7 @@ export function mergeBackup(backup) {
   });
 
   writeAll(writes);
-  return { added, updated, sessions };
+  return { added, updated, removed, sessions };
 }
 
 /**

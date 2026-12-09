@@ -355,6 +355,14 @@ describe('readBackup', () => {
     ].forEach((data) => expect(readBackup(JSON.stringify(file(data)))).toEqual({ ok: false, reason: 'unreadable' }));
   });
 
+  it('refuses a backup from a newer version and still reads version 1 or none', () => {
+    const tasks = JSON.stringify({ tasks: [{ id: 'a', title: 'a', completed: false }], lastUpdated: 1 });
+    expect(readBackup(JSON.stringify({ app: 'zephyr', version: 99, data: { zephyr_tasks: tasks } })))
+      .toEqual({ ok: false, reason: 'unreadable' });
+    expect(readBackup(JSON.stringify({ app: 'zephyr', version: 1, data: { zephyr_tasks: tasks } })).ok).toBe(true);
+    expect(readBackup(JSON.stringify({ app: 'zephyr', data: { zephyr_tasks: tasks } })).ok).toBe(true);
+  });
+
   it('refuses a file whose settings are not an object', () => {
     ['null', '[]', '5', '{broken', { autoStartBreaks: true }].forEach((settings) =>
       expect(readBackup(JSON.stringify(file({ zephyr_settings: settings })))).toEqual({ ok: false, reason: 'unreadable' })
@@ -444,6 +452,13 @@ describe('mergeSummary', () => {
     expect(mergeSummary({ added: 0, updated: 1, sessions: 0 })).toBe('1 task updated.');
     expect(mergeSummary({ added: 0, updated: 4, sessions: 1 })).toBe('4 tasks updated, 1 new session.');
     expect(mergeSummary({ added: 0, updated: 0, sessions: 0 })).toBe('Nothing new in the file.');
+    expect(mergeSummary({ added: 0, updated: 0, removed: 1, sessions: 0 })).toBe('1 task removed.');
+    expect(mergeSummary({ added: 0, updated: 0, removed: 2, sessions: 1 })).toBe('2 tasks removed, 1 new session.');
+    expect(mergeSummary({ added: 1, updated: 0, removed: 1, sessions: 0 })).toBe('1 new task, 1 removed.');
+    expect(mergeSummary({ added: 2, updated: 0, removed: 3, sessions: 0 })).toBe('2 new tasks, 3 removed.');
+    expect(mergeSummary({ added: 0, updated: 1, removed: 1, sessions: 0 })).toBe('1 task updated, 1 removed.');
+    expect(mergeSummary({ added: 1, updated: 2, removed: 2, sessions: 2 })).toBe('1 new task, 2 updated, 2 removed, 2 new sessions.');
+    expect(mergeSummary({ added: 0, updated: 0, removed: 0, sessions: 0 })).toBe('Nothing new in the file.');
   });
 });
 
@@ -547,6 +562,16 @@ describe('mergeTaskRecords', () => {
     expect(back.cleared).toEqual([]);
   });
 
+  it('counts a task cleared in the file as removed, not updated', () => {
+    const mine = { tasks: [{ id: 'a', title: 'a', completed: false, createdAt: '2026-10-01T08:00:00.000Z' }], cleared: [] };
+    const theirs = { tasks: [], cleared: [{ id: 'a', completedAt: '2026-10-02T08:00:00.000Z', clearedAt: '2026-10-03T08:00:00.000Z' }] };
+    const merged = mergeTaskRecords(mine, theirs);
+    expect(merged.tasks).toEqual([]);
+    expect(merged.updated).toBe(0);
+    expect(merged.removed).toBe(1);
+    expect(mergeSummary({ added: 0, updated: 0, removed: 1, sessions: 0 })).toBe('1 task removed.');
+  });
+
   it('brings over the cleared tasks of the other device once', () => {
     const entry = { id: 'z', completedAt: '2026-10-04T08:00:00.000Z', clearedAt: '2026-10-05T08:00:00.000Z' };
     const other = { id: 'y', completedAt: null, clearedAt: '2026-10-06T08:00:00.000Z' };
@@ -613,7 +638,7 @@ describe('Replace and Merge', () => {
 
   it("Merge adds and updates tasks and sessions but keeps this device's settings", () => {
     mine();
-    expect(mergeBackup(theirs)).toEqual({ added: 1, updated: 1, sessions: 1 });
+    expect(mergeBackup(theirs)).toEqual({ added: 1, updated: 1, removed: 0, sessions: 1 });
     expect(stored().tasks.map((t) => [t.id, t.title])).toEqual([['a', 'theirs'], ['b', 'b'], ['c', 'c']]);
     expect(localStorageService.getFocusSessions().map((s) => s.id)).toEqual(['s1', 's2']);
     expect(localStorage.getItem('theme')).toBe('dark');
@@ -622,12 +647,20 @@ describe('Replace and Merge', () => {
     expect(localStorage.getItem('focusTimerPresets')).toBe('[{"id":"custom-1"}]');
   });
 
+  it('Merge takes out a task the file cleared after its last change here, and counts it as removed', () => {
+    mine();
+    const entry = { id: 'b', completedAt: '2026-10-02T08:00:00.000Z', clearedAt: '2026-10-03T08:00:00.000Z' };
+    expect(mergeBackup(file({ zephyr_tasks: record([], [entry]) }))).toEqual({ added: 0, updated: 0, removed: 1, sessions: 0 });
+    expect(stored().tasks.map((t) => [t.id, t.title])).toEqual([['a', 'mine']]);
+    expect(stored().cleared).toEqual([entry]);
+  });
+
   it('Merge twice changes nothing the second time', () => {
     mine();
     mergeBackup(theirs);
     const sessions = localStorage.getItem('zephyr_focus_sessions');
     const tasks = stored().tasks;
-    expect(mergeBackup(theirs)).toEqual({ added: 0, updated: 0, sessions: 0 });
+    expect(mergeBackup(theirs)).toEqual({ added: 0, updated: 0, removed: 0, sessions: 0 });
     expect(stored().tasks).toEqual(tasks);
     expect(localStorage.getItem('zephyr_focus_sessions')).toBe(sessions);
   });
