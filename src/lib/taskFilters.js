@@ -125,4 +125,4 @@ export const collectTags = (tasks) =>
  * to switch it off.
  */
 export const tagInUse = (tag, tasks) =>
-  tag && collectTags(tasks).includes(String(tag).toLowerCase()) ? tag : '';
+  tag && collectTags(tasks).includes(String(tag).toLowerCase()) ? String(tag).toLowerCase() : '';

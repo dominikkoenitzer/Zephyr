@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   bucketOf,
   collectTags,
@@ -184,6 +184,23 @@ describe('tagInUse', () => {
   it('keeps a tag some task still carries, completed ones included', () => {
     expect(tagInUse('work', tasks)).toBe('work');
     expect(tagInUse('old', tasks)).toBe('old');
+  });
+
+  it('gives the tag in lower case, as the tag chips name it', () => {
+    expect(tagInUse('Work', tasks)).toBe('work');
+    expect(tagInUse('OLD', tasks)).toBe('old');
+  });
+
+  it('gives the lower case the chips use in a Turkish browser too', () => {
+    const lower = String.prototype.toLocaleLowerCase;
+    const turkish = vi.spyOn(String.prototype, 'toLocaleLowerCase').mockImplementation(function (locales) {
+      return lower.call(this, locales ?? 'tr');
+    });
+    try {
+      expect(tagInUse('Iğdır', [task('a', { tags: ['iğdır'] })])).toBe('iğdır');
+    } finally {
+      turkish.mockRestore();
+    }
   });
 
   it('drops a saved tag no task has any more, so the list is not left empty', () => {
