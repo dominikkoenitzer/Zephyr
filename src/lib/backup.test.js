@@ -371,6 +371,14 @@ describe('readBackup', () => {
     );
   });
 
+  it('refuses a file whose version is a whole number below 1', () => {
+    const tasks = record([T('a')]);
+    [0, -1].forEach((version) =>
+      expect(readBackup(JSON.stringify({ app: 'zephyr', version, data: { zephyr_tasks: tasks } })))
+        .toEqual({ ok: false, reason: 'unreadable' })
+    );
+  });
+
   it('reads a file with no version as version 1 with all its tasks', () => {
     const result = readBackup(JSON.stringify({ app: 'zephyr', data: { zephyr_tasks: record([T('a'), T('b')]) } }));
     expect(result.ok).toBe(true);
