@@ -6,11 +6,33 @@
 import { toast } from 'sonner';
 import { localStorageService } from '../services/localStorage';
 
-/** Put a task back where it was, not at the end of the list. False if the write failed. */
+// The id order of the list each deleted task left, kept for the recent deletes only.
+const orderAtDelete = new Map();
+const KEPT_ORDERS = 50;
+
+const rememberOrder = (taskId, order) => {
+  orderAtDelete.delete(taskId);
+  orderAtDelete.set(taskId, order);
+  if (orderAtDelete.size > KEPT_ORDERS) orderAtDelete.delete(orderAtDelete.keys().next().value);
+};
+
+/** True if `other` stood before `taskId` when either was deleted, undefined if neither knows. */
+const stoodBefore = (other, taskId) => {
+  const own = orderAtDelete.get(taskId) ?? [];
+  const theirs = orderAtDelete.get(other) ?? [];
+  const order = own.includes(other) ? own : theirs.includes(taskId) ? theirs : null;
+  return order ? order.indexOf(other) < order.indexOf(taskId) : undefined;
+};
+
+/** Put a task back next to the tasks it stood between, else at its old index. False if the write failed. */
 const restoreAt = (task, index) => {
   const tasks = localStorageService.getTasks();
   if (tasks.some((t) => t.id === task.id)) return true;
-  tasks.splice(Math.min(index, tasks.length), 0, task);
+  const sides = tasks.map((t) => stoodBefore(t.id, task.id));
+  const lastBefore = sides.lastIndexOf(true);
+  const firstAfter = sides.indexOf(false);
+  const at = lastBefore !== -1 ? lastBefore + 1 : firstAfter !== -1 ? firstAfter : Math.min(index, tasks.length);
+  tasks.splice(at, 0, task);
   return localStorageService.saveTasks(tasks);
 };
 
@@ -24,8 +46,10 @@ export function deleteTaskWithUndo(taskId) {
   const tasks = localStorageService.getTasks();
   const index = tasks.findIndex((t) => t.id === taskId);
   if (index === -1) return null;
+  const order = tasks.map((t) => t.id);
   const [removed] = tasks.splice(index, 1);
   if (!localStorageService.saveTasks(tasks)) return null;
+  rememberOrder(taskId, order);
 
   toast('Task deleted', {
     description: removed.title,
@@ -47,6 +71,8 @@ export function clearCompletedWithUndo() {
   }
 
   if (!localStorageService.saveTasks(tasks.filter((t) => !t.completed))) return 0;
+  const order = tasks.map((t) => t.id);
+  removed.forEach(({ task }) => rememberOrder(task.id, order));
   toast(`Cleared ${removed.length} completed task${removed.length === 1 ? '' : 's'}`, {
     action: {
       label: 'Undo',
