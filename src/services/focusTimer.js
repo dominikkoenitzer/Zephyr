@@ -17,6 +17,58 @@ export const SELECTED_PRESET_KEY = 'selectedFocusPreset';
 // least a minute long, so two real ones never end nearer than that.
 const SAME_SESSION_MS = 60_000;
 
+// The last break end chimed in any tab, as { key, at }. Not `zephyr`-prefixed, so a backup leaves it out.
+const BREAK_CHIMED_KEY = 'focusTimerBreakChimed';
+export const BREAK_END_CHANNEL = 'zephyr:break-end';
+
+// Without Web Locks, tabs announce the break end they chime on one channel.
+const breakChannel =
+  typeof navigator !== 'undefined' && !navigator.locks && typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel(BREAK_END_CHANNEL)
+    : null;
+let heardBreakEnd = null;
+if (breakChannel) breakChannel.onmessage = (event) => { heardBreakEnd = { key: event.data, at: Date.now() }; };
+
+// One break is chimed again only after a minute, as no break is shorter: a count reused after a skipped session or cleared data still chimes.
+const sameBreakEnd = (seen, key) =>
+  Boolean(seen) && seen.key === key && Math.abs(Date.now() - (Number(seen.at) || 0)) < SAME_SESSION_MS;
+
+const readBreakChimed = () => {
+  try {
+    return JSON.parse(localStorage.getItem(BREAK_CHIMED_KEY));
+  } catch {
+    return null;
+  }
+};
+
+/** Claims the chime for the break end `key` in the stored marker; false when some tab already gave it. */
+const claimBreakEnd = (key) => {
+  if (sameBreakEnd(readBreakChimed(), key)) return false;
+  try {
+    localStorage.setItem(BREAK_CHIMED_KEY, JSON.stringify({ key, at: Date.now() }));
+  } catch {
+    // A full storage still chimes, as before the marker.
+  }
+  return true;
+};
+
+/** Runs `chime` once per break end across tabs: under a Web Lock, else after the channel, else as it always did. */
+const chimeOncePerBreakEnd = (key, chime) => {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    navigator.locks
+      .request(`${BREAK_END_CHANNEL}:${key}`, { ifAvailable: true }, (lock) => {
+        if (lock && claimBreakEnd(key)) chime();
+      })
+      .catch((error) => console.error('Failed to chime the break end:', error));
+    return;
+  }
+  if (breakChannel) {
+    if (sameBreakEnd(heardBreakEnd, key) || !claimBreakEnd(key)) return;
+    breakChannel.postMessage(key);
+  }
+  chime();
+};
+
 /** Saved presets: the built-ins with any stored edits, then the custom ones. */
 export function readPresets() {
   const saved = localStorage.getItem(PRESETS_KEY);
@@ -117,10 +169,14 @@ export function finishPhase({
   if (isBreak) {
     // The other tab moved the timer on to focus and gave the chime already.
     if (before?.isBreak === false) return next;
-    notificationService.showOsNotification('timer', 'Break over', next.isRunning ? 'The next session has started.' : 'The next session is ready when you are.');
-    // The break end writes no notification record, so its chime has to be
-    // asked for directly or the timer simply goes quiet.
-    notificationService.playChime('timer');
+    // The break's count, from the stored timer every tab shares: the same for one break whatever each tab's clock says.
+    const key = String(before?.pomodorosCompleted ?? completed);
+    chimeOncePerBreakEnd(key, () => {
+      notificationService.showOsNotification('timer', 'Break over', next.isRunning ? 'The next session has started.' : 'The next session is ready when you are.');
+      // The break end writes no notification record, so its chime has to be
+      // asked for directly or the timer simply goes quiet.
+      notificationService.playChime('timer');
+    });
     return next;
   }
 
