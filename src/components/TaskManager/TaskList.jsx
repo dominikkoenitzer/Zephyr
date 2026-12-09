@@ -15,7 +15,7 @@ import { localStorageService } from '../../services/localStorage';
 import { parseQuickTask } from '../../lib/quickParse';
 import { clearCompletedWithUndo, deleteTaskWithUndo } from '../../lib/taskActions';
 import {
-  TASK_GROUPS, TASK_VIEWS, TASK_VIEW_IDS, collectTags, countsByView, filterActive, groupTasks, tagInUse,
+  TASK_GROUPS, TASK_VIEWS, TASK_VIEW_IDS, bucketOf, collectTags, countsByView, filterActive, groupTasks, tagInUse,
 } from '../../lib/taskFilters';
 import { useTasks } from '../../hooks/useStore';
 import { useScrollEdges } from '../../hooks/useScrollEdges';
@@ -76,6 +76,9 @@ const TaskList = () => {
   // Set by the editor's Delete: the row that takes focus once the editor has
   // closed, since the row that opened it is gone.
   const focusAfterEditRef = useRef(null);
+  const editOpenerRef = useRef(null);
+  // Each row's live checkbox; a row that moves group leaves an exiting copy behind.
+  const checkRefs = useRef(new Map());
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Which filter you left the list on survives a reload. An unfiltered list
@@ -171,7 +174,13 @@ const TaskList = () => {
             : editingTask.dueDate)
         : null,
     };
-    if (localStorageService.updateTask(editingTask.id, updates)) {
+    const saved = localStorageService.updateTask(editingTask.id, updates);
+    if (saved) {
+      // A row drawn in another group, or no longer shown, takes the editor's opener with it.
+      const before = tasks.find((t) => t.id === saved.id);
+      if (listRef.current?.contains(editOpenerRef.current) && placeOf(saved) !== placeOf(before)) {
+        focusAfterEditRef.current = { next: placeOf(saved) ? saved : rowAfter(saved.id) };
+      }
       setEditingTask(null);
     }
   };
@@ -246,9 +255,12 @@ const TaskList = () => {
     return order[at + 1] || order[at - 1];
   };
   const focusRow = (task) => {
-    const box = task && listRef.current?.querySelector(`[data-task-check="${CSS.escape(task.id)}"]`);
+    const box = task && checkRefs.current.get(task.id);
     (box || newTaskInputRef.current)?.focus();
   };
+  // Where an edited task's row is drawn: its group, the one flat list, or null when the view leaves it out.
+  const placeOf = (task) =>
+    filterActive([task], { view }, today).length ? (grouped ? bucketOf(task, today) : view) : null;
   const moveFocusFrom = (taskId, trigger) => {
     if (document.activeElement !== trigger) return;
     focusRow(rowAfter(taskId));
@@ -312,6 +324,7 @@ const TaskList = () => {
             type="button"
             aria-label={`Mark "${task.title}" complete`}
             data-task-check={task.id}
+            ref={(el) => { if (el) checkRefs.current.set(task.id, el); }}
             onClick={(e) => { e.stopPropagation(); moveFocusFrom(task.id, e.currentTarget); toggleTask(task.id); }}
             className="group/check flex h-6 w-6 shrink-0 items-center justify-center rounded-[9px] bg-accent text-primary-foreground shadow-[inset_0_0_0_1.5px_hsl(var(--foreground)/0.12)] transition-[background-color,box-shadow,transform] active:scale-90 hover:bg-primary hover:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
           >
@@ -704,6 +717,7 @@ const TaskList = () => {
         <Dialog open={!!editingTask} onOpenChange={() => setEditingTask(null)}>
           <DialogContent
             className="max-h-[90vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-md"
+            onOpenAutoFocus={() => { editOpenerRef.current = document.activeElement; }}
             onCloseAutoFocus={(event) => {
               const after = focusAfterEditRef.current;
               if (!after) return;
