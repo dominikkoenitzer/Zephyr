@@ -186,6 +186,11 @@ describe('tagInUse', () => {
     expect(tagInUse('old', tasks)).toBe('old');
   });
 
+  it('gives the tag in lower case, as the tag chips name it', () => {
+    expect(tagInUse('Work', tasks)).toBe('work');
+    expect(tagInUse('OLD', tasks)).toBe('old');
+  });
+
   it('drops a saved tag no task has any more, so the list is not left empty', () => {
     expect(tagInUse('gone', tasks)).toBe('');
     expect(tagInUse('', tasks)).toBe('');

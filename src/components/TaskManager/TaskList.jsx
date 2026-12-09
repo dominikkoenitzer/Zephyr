@@ -357,7 +357,7 @@ const TaskList = () => {
                   <button
                     key={tag}
                     type="button"
-                    onClick={(e) => { e.stopPropagation(); chooseTag(tagFilter === tag ? '' : tag); }}
+                    onClick={(e) => { e.stopPropagation(); chooseTag(tagFilter === tag.toLowerCase() ? '' : tag); }}
                     aria-label={`Filter by ${tag}`}
                     className="rounded-full bg-accent px-2 py-0.5 font-semibold transition-colors hover:bg-foreground hover:text-background"
                   >
