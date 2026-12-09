@@ -98,6 +98,8 @@ export function finishPhase({
     longBreak,
     total: phase.isBreak ? (longBreak ? longBreakTime : breakTime) : workTime,
   };
+  // Read before the save below, which would hide that another tab already finished this break.
+  const before = localStorageService.getTimerState();
 
   localStorageService.saveTimerState({
     timeLeft: next.timeLeft,
@@ -113,6 +115,8 @@ export function finishPhase({
   });
 
   if (isBreak) {
+    // The other tab moved the timer on to focus and gave the chime already.
+    if (before?.isBreak === false) return next;
     notificationService.showOsNotification('timer', 'Break over', next.isRunning ? 'The next session has started.' : 'The next session is ready when you are.');
     // The break end writes no notification record, so its chime has to be
     // asked for directly or the timer simply goes quiet.
