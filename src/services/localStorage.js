@@ -280,7 +280,7 @@ class LocalStorageService {
   deleteTask(taskId) {
     const tasks = this.getTasks();
     const filteredTasks = tasks.filter(task => task.id !== taskId);
-    this.saveTasks(filteredTasks);
+    return this.saveTasks(filteredTasks);
   }
 
   // Focus sessions tracking

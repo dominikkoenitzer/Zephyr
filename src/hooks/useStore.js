@@ -26,12 +26,15 @@ export function useStoreValue(read) {
   const [value, setValue] = useState(() => read());
   const refresh = useCallback(() => setValue(readRef.current()), []);
 
-  // No refresh on mount: useState already seeded the value from the same
-  // getter this render, so calling it here only bought a second render.
   useEffect(() => {
     window.addEventListener(CHANGE_EVENT, refresh);
     window.addEventListener('storage', refresh);
     window.addEventListener('focus', refresh);
+    // A write between the first render and this subscription sent its event to nobody; an unchanged value keeps the render it has.
+    setValue((current) => {
+      const next = readRef.current();
+      return JSON.stringify(next) === JSON.stringify(current) ? current : next;
+    });
     return () => {
       window.removeEventListener(CHANGE_EVENT, refresh);
       window.removeEventListener('storage', refresh);
