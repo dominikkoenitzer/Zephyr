@@ -150,8 +150,11 @@ export function readBackup(text) {
   if (!isValidBackup(parsed.value)) return { ok: false, reason: 'foreign' };
   // A later version may lay its data out in a way this one would misread.
   if (typeof parsed.value.version === 'number' && parsed.value.version > BACKUP_VERSION) return { ok: false, reason: 'unreadable' };
+  // A version that is there but not a whole number says nothing about the layout.
+  if ('version' in parsed.value && !Number.isInteger(parsed.value.version)) return { ok: false, reason: 'unreadable' };
   if (!hasReadableData(parsed.value.data)) return { ok: false, reason: 'unreadable' };
-  return { ok: true, backup: parsed.value };
+  // A file without a version is read as version 1.
+  return { ok: true, backup: 'version' in parsed.value ? parsed.value : { ...parsed.value, version: 1 } };
 }
 
 /** How many tasks and sessions a set of stored values holds, for the import dialog. */

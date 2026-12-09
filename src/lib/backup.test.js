@@ -363,6 +363,64 @@ describe('readBackup', () => {
     expect(readBackup(JSON.stringify({ app: 'zephyr', data: { zephyr_tasks: tasks } })).ok).toBe(true);
   });
 
+  it('refuses a file whose version is present but not a whole number', () => {
+    const tasks = record([T('a')]);
+    ['2', null, 1.5, true, { major: 1 }, [1]].forEach((version) =>
+      expect(readBackup(JSON.stringify({ app: 'zephyr', version, data: { zephyr_tasks: tasks } })))
+        .toEqual({ ok: false, reason: 'unreadable' })
+    );
+  });
+
+  it('reads a file with no version as version 1 with all its tasks', () => {
+    const result = readBackup(JSON.stringify({ app: 'zephyr', data: { zephyr_tasks: record([T('a'), T('b')]) } }));
+    expect(result.ok).toBe(true);
+    expect(result.backup.version).toBe(1);
+    expect(JSON.parse(result.backup.data.zephyr_tasks).tasks.map((t) => t.id)).toEqual(['a', 'b']);
+  });
+
+  it('imports a file in the first export format in full', () => {
+    const tasks = [
+      { id: '1696150800000', title: 'Water the ferns', createdAt: '2023-10-01T09:00:00.000Z', completed: false, priority: 'medium' },
+      { id: '1696154400000', title: 'Book a dentist visit', createdAt: '2023-10-01T10:00:00.000Z', completed: false, priority: 'medium' },
+      {
+        id: '1696158000000', title: 'Return library books', createdAt: '2023-10-01T11:00:00.000Z', completed: true,
+        priority: 'medium', completedAt: '2023-10-02T08:00:00.000Z',
+      },
+      { id: '1696161600000', title: 'Sketch the garden plan', createdAt: '2023-10-01T12:00:00.000Z', completed: false, priority: 'medium' },
+    ];
+    const first = {
+      app: 'zephyr',
+      version: 1,
+      exportedAt: '2023-10-02T09:00:00.000Z',
+      data: {
+        zephyr_tasks: JSON.stringify({ tasks, lastUpdated: 1696237200000 }),
+        zephyr_notes: JSON.stringify([{ id: 'n1', content: 'Seed list' }]),
+        zephyr_journal_entries: JSON.stringify([{ id: 'j1', text: 'Quiet morning' }]),
+        zephyr_task_folders: JSON.stringify([{ id: 'f1', name: 'Home' }]),
+        zephyr_calendar_events: JSON.stringify([{ id: 'e1', title: 'Market day' }]),
+        zephyr_wellness: JSON.stringify({ water: 3 }),
+        focusTimerPresets: JSON.stringify([{ id: 'pomodoro', name: 'Pomodoro', workTime: 25, shortBreak: 5, longBreak: 15 }]),
+        selectedFocusPreset: 'pomodoro',
+        theme: 'dark',
+      },
+    };
+    const { version, ...unversioned } = first;
+    expect(version).toBe(1);
+    const titles = () => stored().tasks.map((t) => t.title);
+    [first, unversioned].forEach((shape) => {
+      const result = readBackup(JSON.stringify(shape));
+      expect(result.ok).toBe(true);
+
+      localStorage.clear();
+      applyBackup(result.backup);
+      expect(titles()).toEqual(tasks.map((t) => t.title));
+
+      localStorage.clear();
+      mergeBackup(result.backup);
+      expect(titles()).toEqual(tasks.map((t) => t.title));
+    });
+  });
+
   it('refuses a file whose settings are not an object', () => {
     ['null', '[]', '5', '{broken', { autoStartBreaks: true }].forEach((settings) =>
       expect(readBackup(JSON.stringify(file({ zephyr_settings: settings })))).toEqual({ ok: false, reason: 'unreadable' })
