@@ -145,6 +145,17 @@ describe('TaskList focus after an edit is saved', () => {
     expect(document.activeElement).toBe(checks('b')[0]);
   });
 
+  it('moves focus to the quick add when Save takes the only row out of the view', async () => {
+    lingering.on = true;
+    openList();
+    press(chip('Overdue'));
+    press(titleButton('e'));
+    await saveWith({ day: '2026-12-09' });
+
+    expect(stored('e').dueDate).toBe('2026-12-09');
+    expect(document.activeElement).toBe(container.querySelector('input[aria-label="Add a task"]'));
+  });
+
   it('keeps focus on the button that opened the editor when the row stays where it was', async () => {
     openList();
     press(titleButton('a'));
