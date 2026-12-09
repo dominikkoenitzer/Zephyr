@@ -113,4 +113,19 @@ describe('PipProvider', () => {
     });
     expect(requestWindow).toHaveBeenCalledTimes(2);
   });
+
+  it('closes the little window when the shell around it is unmounted', async () => {
+    const opened = fakeWindow();
+    const close = vi.spyOn(opened, 'close');
+    window.documentPictureInPicture = { requestWindow: vi.fn(async () => opened) };
+    renderProvider();
+    await act(async () => {
+      await pip.open();
+    });
+    expect(pip.isOpen).toBe(true);
+    expect(close).not.toHaveBeenCalled();
+
+    act(() => root.unmount());
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 });

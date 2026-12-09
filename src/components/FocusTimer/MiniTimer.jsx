@@ -74,6 +74,9 @@ export function PipProvider({ children }) {
     return () => pipWindow.clearInterval(id);
   }, [pipWindow]);
 
+  // The error page replaces the shell on a crash; the little window goes with it instead of staying on top, blank.
+  useEffect(() => () => pipWindow?.close(), [pipWindow]);
+
   const value = useMemo(
     () => ({ supported: pipSupported(), isOpen: Boolean(pipWindow), open, close, setController }),
     [pipWindow, open, close]
