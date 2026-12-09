@@ -18,7 +18,7 @@ export const BACKUP_VERSION = 1;
 
 // How the app reads each value the import checks whole.
 const appReaders = {
-  [STORAGE_KEYS.TASKS]: () => readTaskRecord(localStorage.getItem(STORAGE_KEYS.TASKS)),
+  [STORAGE_KEYS.TASKS]: () => ({ ...readTaskRecord(localStorage.getItem(STORAGE_KEYS.TASKS)), tasks: localStorageService.getTasks() }),
   [NOTIFICATIONS_KEY]: () => notificationService.readStored(),
   [STORAGE_KEYS.FOCUS_SESSIONS]: () => localStorageService.getFocusSessions(),
   [STORAGE_KEYS.SETTINGS]: () => localStorageService.getSettings(),
