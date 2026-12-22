@@ -287,9 +287,12 @@ describe('notificationService switches and edges', () => {
 
   it('keeps a notification for thirty days', () => {
     localStorage.setItem('zephyr_notifications', '[]');
-    const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
-    notificationService.saveNotifications([{ id: 'n1', title: 'Old', createdAt: tenDaysAgo }]);
-    expect(notificationService.getNotifications().map((n) => n.id)).toEqual(['n1']);
+    const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+    notificationService.saveNotifications([
+      { id: 'n29', title: 'Old', createdAt: daysAgo(29) },
+      { id: 'n31', title: 'Older', createdAt: daysAgo(31) },
+    ]);
+    expect(notificationService.getNotifications().map((n) => n.id)).toEqual(['n29']);
   });
 
   it('lets no task alert through when task alerts are off', () => {
