@@ -279,3 +279,52 @@ describe('notificationService: stored settings', () => {
     expect(notificationService.getSettings().tasks).toEqual({ enabled: false, dueDateReminder: 3, overdue: false });
   });
 });
+
+describe('notificationService switches and edges', () => {
+  const settings = (over) => notificationService.saveSettings({
+    enabled: true, soundEnabled: true, tasks: { enabled: true, dueDateReminder: 1, overdue: true }, timer: { enabled: true }, ...over,
+  });
+
+  it('keeps a notification for thirty days', () => {
+    localStorage.setItem('zephyr_notifications', '[]');
+    const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
+    notificationService.saveNotifications([{ id: 'n1', title: 'Old', createdAt: tenDaysAgo }]);
+    expect(notificationService.getNotifications().map((n) => n.id)).toEqual(['n1']);
+  });
+
+  it('lets no task alert through when task alerts are off', () => {
+    settings({ tasks: { enabled: false, dueDateReminder: 1, overdue: true } });
+    expect(notificationService.allows('task')).toBe(false);
+  });
+
+  it('writes a notification without a chime when sound is off', () => {
+    settings({ soundEnabled: false });
+    notificationService.createNotification('timer', 'Session complete', 'Done', null, {}, 'k1');
+    expect(notificationService.playNotificationSound).not.toHaveBeenCalled();
+  });
+
+  it('sends no overdue reminder when overdue reminders are off', () => {
+    settings({ tasks: { enabled: true, dueDateReminder: 1, overdue: false } });
+    localStorageService.addTask({ title: 'Late', dueDate: dayKey(-2) });
+    notificationService.checkTaskDueDates();
+    expect(notificationService.getNotifications()).toEqual([]);
+  });
+
+  it('says one day ago for a task due yesterday', () => {
+    localStorageService.addTask({ title: 'Late', dueDate: dayKey(-1) });
+    notificationService.checkTaskDueDates();
+    expect(notificationService.getNotifications()[0].message).toBe('Late was due 1 day ago');
+  });
+
+  it('counts the days to a due date in calendar days across the spring clock change', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 2, 28, 10, 0));
+    try {
+      localStorageService.addTask({ title: 'Taxes', dueDate: '2026-03-30' });
+      notificationService.checkTaskDueDates();
+      expect(notificationService.getNotifications()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
