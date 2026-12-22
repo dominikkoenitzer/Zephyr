@@ -74,10 +74,13 @@ export function readPresets() {
   const saved = localStorage.getItem(PRESETS_KEY);
   if (!saved) return [...DEFAULT_PRESETS];
   try {
-    const parsed = JSON.parse(saved).map((p) => ({
-      ...p,
-      color: normalizePresetColor(p.color),
-    }));
+    // An entry that is not a record is skipped, so the presets around it still load.
+    const parsed = JSON.parse(saved)
+      .filter((p) => !!p && typeof p === 'object' && !Array.isArray(p))
+      .map((p) => ({
+        ...p,
+        color: normalizePresetColor(p.color),
+      }));
     return mergeStoredPresets(parsed, DEFAULT_PRESETS);
   } catch (error) {
     console.error('Failed to load presets:', error);
@@ -246,6 +249,8 @@ export function finishExpiredPhase(now = Date.now()) {
   const state = localStorageService.getTimerState();
   if (!state?.isRunning || !state.lastSaved) return false;
   const endedAt = state.lastSaved + (Number(state.timeLeft) || 0) * 1000;
+  // A save time that is not a number, or an end no date can hold, is not a phase that ran out.
+  if (typeof state.lastSaved !== 'number' || Number.isNaN(new Date(endedAt).getTime())) return false;
   if (endedAt > now) return false;
 
   const presets = readPresets();
