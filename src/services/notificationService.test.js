@@ -320,6 +320,10 @@ describe('notificationService switches and edges', () => {
   });
 
   it('counts the days to a due date in calendar days across the spring clock change', () => {
+    // A zone with a spring change on 29 March, so the test means something on a UTC runner too.
+    const { env } = globalThis.process;
+    const zone = env.TZ;
+    env.TZ = 'Europe/Berlin';
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 2, 28, 10, 0));
     try {
@@ -328,6 +332,8 @@ describe('notificationService switches and edges', () => {
       expect(notificationService.getNotifications()).toEqual([]);
     } finally {
       vi.useRealTimers();
+      if (zone === undefined) delete env.TZ;
+      else env.TZ = zone;
     }
   });
 });
