@@ -132,3 +132,18 @@ describe('nextPhase', () => {
     expect(nextPhase({ ...base, endedAt: undefined, isBreak: true, completed: 1, autoStartFocus: true }).timeLeft).toBe(1500);
   });
 });
+
+describe('timer edges', () => {
+  it('takes nothing off a running timer saved after now, as a clock set back leaves it', () => {
+    const s = timerSnapshot({ timeLeft: 900, isRunning: true, workTime: 1500, lastSaved: 2_000_000 }, 1_000_000);
+    expect(s.timeLeft).toBe(900);
+  });
+
+  it('does not start a focus session that has exactly no time left', () => {
+    const s = nextPhase({
+      workTime: 1500, breakTime: 300, longBreakTime: 900, isBreak: true, completed: 1, autoStartFocus: true,
+      endedAt: 1_000_000, now: 1_000_000 + 1_500_000,
+    });
+    expect(s).toEqual({ isBreak: false, sessionsCompleted: 1, timeLeft: 1500, isRunning: false });
+  });
+});
