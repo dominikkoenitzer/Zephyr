@@ -84,6 +84,9 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 
 const isText = (value) => typeof value === 'string';
 
+// A stored task is a record; anything else in the list is not one the readers can use.
+const isRecord = (entry) => !!entry && typeof entry === 'object' && !Array.isArray(entry);
+
 /**
  * The stored task record, read leniently. `cleared` holds the finished tasks
  * that have left the list (Clear completed, or a delete), as
@@ -132,7 +135,8 @@ const DAMAGED_TASKS_KEY = `${STORAGE_KEYS.TASKS}_damaged`;
 
 const readsAsTaskRecord = (raw) => {
   try {
-    return Array.isArray(JSON.parse(raw)?.tasks);
+    const tasks = JSON.parse(raw)?.tasks;
+    return Array.isArray(tasks) && tasks.every(isRecord);
   } catch {
     return false;
   }
@@ -221,7 +225,8 @@ class LocalStorageService {
       const parsed = JSON.parse(data);
       // A due date that is not text reads as none, and tags keep only the
       // text in a list, so no reader trips over them.
-      return (parsed.tasks || []).map((task) => {
+      // An entry that is not a record is skipped, so the tasks around it still show.
+      return (parsed.tasks || []).filter(isRecord).map((task) => {
         let read = task;
         if (task?.dueDate != null && typeof task.dueDate !== 'string') read = { ...read, dueDate: null };
         if (task?.tags != null && !(Array.isArray(task.tags) && task.tags.every(isText))) {
