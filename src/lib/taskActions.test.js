@@ -4,7 +4,7 @@ import { clearCompletedWithUndo, deleteTaskWithUndo, toggleTaskCompleted } from 
 import { dashboardStats } from './dashboard';
 import { localStorageService } from '../services/localStorage';
 
-vi.mock('sonner', () => ({ toast: vi.fn() }));
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 const task = (id, completed = false) => ({ id, title: `Task ${id}`, completed, tags: [], subtasks: [] });
 const ids = () => localStorageService.getTasks().map((t) => t.id);
