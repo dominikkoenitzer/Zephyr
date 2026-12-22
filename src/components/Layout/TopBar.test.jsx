@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -57,5 +60,22 @@ describe('TopBar notification panel', () => {
     press(field(), 'Escape');
     expect(bell().getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(bell());
+  });
+});
+
+// Under 260 px the header row folds, so its last button stays on a page that clips sideways overflow.
+describe('TopBar header row at a very narrow viewport', () => {
+  const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'TopBar.jsx'), 'utf8');
+  const row = (source.match(/className="(page-width[^"]*)"/)?.[1] ?? '').split(/\s+/);
+
+  it('wraps and grows with its rows', () => {
+    expect(row).toContain('max-[260px]:flex-wrap');
+    expect(row).toContain('max-[260px]:h-auto');
+    expect(row).toContain('max-[260px]:min-h-(--header-height)');
+  });
+
+  it('keeps the one fixed height at the normal size', () => {
+    expect(row).toContain('h-(--header-height)');
+    expect(row).not.toContain('flex-wrap');
   });
 });

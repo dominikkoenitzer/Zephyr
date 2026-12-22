@@ -16,9 +16,10 @@ function MobileNav() {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 lg:hidden"
+      className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 max-[260px]:inset-x-2 lg:hidden"
     >
-      <ul className="mx-auto flex max-w-md items-center justify-between rounded-full bg-card p-1.5 shadow-(--shadow-overlay)">
+      {/* Under 260 px, a phone at 200 percent page zoom, the pill gives up its outer room so the four words stand apart. */}
+      <ul className="mx-auto flex max-w-md items-center justify-between rounded-full bg-card p-1.5 shadow-(--shadow-overlay) max-[260px]:gap-0.5 max-[260px]:p-0.5">
         {ITEMS.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
@@ -28,7 +29,7 @@ function MobileNav() {
                 to={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative isolate flex h-12 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                  'relative isolate flex h-12 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring max-[260px]:px-1 max-[260px]:text-[8px]',
                   active ? 'bg-hero-to text-hero-foreground' : 'text-muted-foreground'
                 )}
               >
