@@ -1,4 +1,14 @@
+import { useEffect } from 'react';
+
 function ErrorFallback() {
+  // A page that came up offline loads again once the network is back; an error that happened online stays.
+  useEffect(() => {
+    if (navigator.onLine) return undefined;
+    const again = () => window.location.reload();
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, []);
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-lg rounded-3xl bg-card p-6 text-center shadow-(--shadow-card) sm:p-8">

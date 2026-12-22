@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ErrorFallback from './ErrorFallback';
 
@@ -36,5 +36,58 @@ describe('the error screen', () => {
       'Reloading the page usually clears it. Your tasks and sessions are still in this browser.',
     );
     expect(container.querySelector('pre')).toBeNull();
+  });
+});
+
+// A first visit with the network cut lands here, and the screen reloads itself once the network is back.
+describe('the error screen and the network', () => {
+  let reload;
+
+  const network = (there) =>
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => there });
+
+  beforeEach(() => {
+    reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    network(false);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete window.navigator.onLine;
+  });
+
+  it('loads the page again when the network comes back', () => {
+    act(() => root.render(<ErrorFallback />));
+
+    act(() => window.dispatchEvent(new Event('online')));
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing on a network that comes back while no error is shown', () => {
+    act(() => root.render(<p>all well</p>));
+
+    act(() => window.dispatchEvent(new Event('online')));
+
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('stops listening once the screen is gone', () => {
+    act(() => root.render(<ErrorFallback />));
+    act(() => root.render(<p>all well</p>));
+
+    act(() => window.dispatchEvent(new Event('online')));
+
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('leaves an error that happened online alone when the network blinks', () => {
+    network(true);
+    act(() => root.render(<ErrorFallback />));
+
+    act(() => window.dispatchEvent(new Event('online')));
+
+    expect(reload).not.toHaveBeenCalled();
   });
 });
