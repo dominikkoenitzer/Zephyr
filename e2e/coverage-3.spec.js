@@ -202,6 +202,23 @@ test.describe('notification settings', () => {
     await expect(box('Task notifications')).toBeChecked();
     await expect(reminder).toHaveText('1 week before');
   });
+
+  test('a switch changed in another tab is shown here and kept by the next change here', async ({ page, context }) => {
+    await seed(page);
+    await page.goto('/settings');
+    const other = await context.newPage();
+    await other.goto('/settings');
+    const box = (p, name) => p.getByRole('checkbox', { name });
+
+    await box(other, 'Notification sound').click();
+    await expect(box(other, 'Notification sound')).not.toBeChecked();
+    await expect(box(page, 'Notification sound')).not.toBeChecked();
+
+    await box(page, 'Overdue tasks').click();
+    await box(page, 'Timer notifications').click();
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('zephyr_notification_settings')));
+    expect(stored).toMatchObject({ soundEnabled: false, tasks: { overdue: false }, timer: { enabled: false } });
+  });
 });
 
 test.describe('single-key shortcuts', () => {

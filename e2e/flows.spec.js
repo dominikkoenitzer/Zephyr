@@ -313,6 +313,29 @@ test.describe('on a phone', () => {
     await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport();
   });
 
+  test('a long task list in the session picker scrolls, so its last task can be picked', async ({ page }) => {
+    const tasks = Array.from({ length: 30 }, (_, i) => ({
+      id: `t${i}`, title: `Task ${i + 1}`, priority: 'medium', dueDate: null, tags: [], completed: false, subtasks: [], description: '', createdAt: new Date(2026, 0, 1, 0, i).toISOString(),
+    }));
+    await seed(page, { tasks });
+    await page.goto('/focus');
+    const picker = page.getByRole('combobox', { name: 'Task for this session' });
+    await picker.click();
+    const list = page.getByRole('listbox');
+    await expect(list).toBeVisible();
+    const box = await list.boundingBox();
+    expect(box.y + box.height).toBeLessThanOrEqual(844);
+    const last = list.getByRole('option').last();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(async () => {
+      await page.mouse.wheel(0, 2000);
+      await expect(last).toBeInViewport({ ratio: 1 });
+    }).toPass({ timeout: 5000 });
+    const name = await last.innerText();
+    await last.click();
+    await expect(picker).toHaveText(name);
+  });
+
   test('a title with no spaces wraps instead of running off the card', async ({ page }) => {
     const title = 'https://example.com/a/very/long/path/that/never/breaks/anywhere/at/all';
     await seed(page, { tasks: [{ id: 'long', title, priority: 'low', dueDate: null, tags: [], completed: false, subtasks: [], description: '', createdAt: new Date().toISOString() }] });
