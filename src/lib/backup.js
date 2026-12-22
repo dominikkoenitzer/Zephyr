@@ -21,6 +21,7 @@ const appReaders = {
   [STORAGE_KEYS.TASKS]: () => ({ ...readTaskRecord(localStorage.getItem(STORAGE_KEYS.TASKS)), tasks: localStorageService.getTasks() }),
   [NOTIFICATIONS_KEY]: () => notificationService.readStored(),
   [STORAGE_KEYS.FOCUS_SESSIONS]: () => localStorageService.getFocusSessions(),
+  [STORAGE_KEYS.FOCUS_STREAK]: () => localStorageService.getFocusStreak(),
   [STORAGE_KEYS.SETTINGS]: () => localStorageService.getSettings(),
   [STORAGE_KEYS.VIEW_PREFS]: () => localStorageService.getViewPrefs(),
 };
@@ -102,6 +103,8 @@ const hasTextTitle = (task) => !isObject(task) || task.title == null || isText(t
  * read.
  */
 function hasReadableData(data) {
+  // An export writes every value as the stored text, so a list of data or any other value under a Zephyr key is not one.
+  if (Array.isArray(data) || Object.entries(data).some(([key, value]) => isBackupKey(key) && typeof value !== 'string')) return false;
   const tasks = data[STORAGE_KEYS.TASKS];
   if (tasks !== undefined) {
     const parsed = typeof tasks === 'string' ? parseJson(tasks) : { ok: false };
@@ -118,6 +121,15 @@ function hasReadableData(data) {
     const parsed = typeof sessions === 'string' ? parseJson(sessions) : { ok: false };
     if (!parsed.ok || !Array.isArray(parsed.value)) return false;
     if (!parsed.value.every((session) => isObject(session) && hasTextTitle(session.task))) return false;
+  }
+  // The streak is counted by its number and compared by its last day.
+  const streak = data[STORAGE_KEYS.FOCUS_STREAK];
+  if (streak !== undefined) {
+    const parsed = parseJson(streak);
+    if (!parsed.ok || !isObject(parsed.value)) return false;
+    const { count, lastDate } = parsed.value;
+    if (count != null && !(Number.isFinite(count) && count >= 0)) return false;
+    if (lastDate != null && !isText(lastDate)) return false;
   }
   // Resume hands the last session's task to the timer, whose title the sidebar and Home show.
   const last = parseJson(data[STORAGE_KEYS.LAST_SESSION]);
