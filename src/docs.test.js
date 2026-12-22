@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -30,5 +30,10 @@ describe('the documents match the code', () => {
     expect(clause).not.toBeNull();
     const named = [...clause[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort();
     expect(named).toEqual(writtenKeys());
+  });
+
+  it('CONTRIBUTING points to issue forms only when the repo has them', () => {
+    const mentionsForms = /issue forms/i.test(read('CONTRIBUTING.md'));
+    expect(mentionsForms).toBe(existsSync(join(root, '.github/ISSUE_TEMPLATE')));
   });
 });
