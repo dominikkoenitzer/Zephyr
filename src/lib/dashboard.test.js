@@ -279,3 +279,31 @@ describe('gaugeSegments', () => {
     });
   });
 });
+
+describe('week figures at their edges', () => {
+  it('rounds a day of focus to the nearest minute', () => {
+    const minutes = focusByDay([{ date: at(28), duration: 1790, type: 'work' }], NOW).map((d) => d.minutes);
+    expect(minutes[0]).toBe(30);
+  });
+
+  it('draws a short week against an hour, not against its own longest day', () => {
+    const heights = barHeights(weekDays(NOW).map((d, i) => ({ ...d, minutes: i === 0 ? 30 : 0 })));
+    expect(heights[0]).toBe(50);
+  });
+
+  it('counts a session logged at the very start of the week', () => {
+    const monday = new Date(2026, 8, 28, 0, 0, 0, 0).toISOString();
+    expect(dashboardStats([], [{ date: monday, duration: 1500, type: 'work' }], NOW).sessions).toBe(1);
+  });
+});
+
+describe('dashboard lists and labels at their edges', () => {
+  it('lists five tasks as due soon by default', () => {
+    const tasks = Array.from({ length: 7 }, (_, i) => ({ id: `t${i}`, completed: false, dueDate: `2026-10-0${i + 1}` }));
+    expect(dueSoon(tasks)).toHaveLength(5);
+  });
+
+  it('writes an hour as 1h', () => {
+    expect(formatMinutes(60)).toBe('1h');
+  });
+});

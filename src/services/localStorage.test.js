@@ -255,3 +255,18 @@ describe('localStorageService: cleared tasks', () => {
     expect(nextCleared(previous, [{ id: 'c' }, finished('a'), { id: 'b' }], now)).toEqual([]);
   });
 });
+
+describe('localStorageService edges', () => {
+  it('keeps the time a task was finished when it is marked done again', () => {
+    const t = localStorageService.addTask({ title: 'A' });
+    const done = localStorageService.updateTask(t.id, { completed: true });
+    localStorage.setItem('zephyr_tasks', JSON.stringify({
+      tasks: [{ ...done, completedAt: '2026-01-01T00:00:00.000Z' }],
+    }));
+    expect(localStorageService.updateTask(t.id, { completed: true }).completedAt).toBe('2026-01-01T00:00:00.000Z');
+  });
+
+  it('writes zero bytes as 0 Bytes', () => {
+    expect(localStorageService.formatBytes(0)).toBe('0 Bytes');
+  });
+});

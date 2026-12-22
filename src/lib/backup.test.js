@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   applyBackup, backupCounts, backupFileName, collectBackupData, deleteAllData, isBackupKey, isValidBackup,
   lastBackupLabel, mergeBackup, mergeSessions, mergeSummary, mergeTaskRecords, readBackup, requestPersistentStorage,
-  resetPersistRequest, restoreSummary, shouldAskPersist, splitFileName, wipeAllData,
+  downloadBackup, resetPersistRequest, restoreSummary, shouldAskPersist, splitFileName, wipeAllData,
 } from './backup';
 import { localStorageService } from '../services/localStorage';
 
@@ -836,5 +836,49 @@ describe('Replace and Merge', () => {
     const result = readBackup(JSON.stringify(file({ zephyr_tasks: '{"tasks":[{"title":"no id"}]}', theme: 'light' })));
     expect(result.ok).toBe(false);
     expect(snapshot()).toEqual(before);
+  });
+});
+
+describe('backup edges', () => {
+  it('moves a tail of exactly the longest length to its separator', () => {
+    expect(splitFileName(`a-${'x'.repeat(15)}.json`)).toEqual({ head: 'a-', tail: `${'x'.repeat(15)}.json` });
+  });
+
+  it('matches sessions without an id by their start time', () => {
+    const date = '2026-10-01T08:00:00.000Z';
+    const merged = mergeSessions([{ date, duration: 1500 }], [{ date, duration: 1500, type: 'work' }]);
+    expect(merged.added).toBe(0);
+  });
+
+  it('Merge takes the last session from the file when this device has none', () => {
+    mergeBackup(file({ zephyr_last_focus_session: '{"completedAt":"2026-10-01T08:00:00.000Z"}' }));
+    expect(localStorage.getItem('zephyr_last_focus_session')).toBe('{"completedAt":"2026-10-01T08:00:00.000Z"}');
+  });
+
+  it('calls sixty days two months', () => {
+    const now = new Date(2026, 8, 29, 12, 0);
+    expect(lastBackupLabel(new Date(2026, 6, 31, 12, 0).toISOString(), now)).toBe('2 months ago');
+  });
+
+  it('gives every caller of one visit the same answer', async () => {
+    resetPersistRequest();
+    const storage = { persisted: async () => false, persist: async () => true };
+    const answers = await Promise.all([requestPersistentStorage({ storage }), requestPersistentStorage({ storage })]);
+    expect(answers).toEqual([true, true]);
+    resetPersistRequest();
+  });
+
+  it('records when the backup was exported', () => {
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = () => 'blob:x';
+    URL.revokeObjectURL = () => {};
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      downloadBackup();
+    } finally {
+      Object.assign(URL, { createObjectURL, revokeObjectURL });
+      click.mockRestore();
+    }
+    expect(localStorage.getItem('zephyr_last_backup')).not.toBeNull();
   });
 });
