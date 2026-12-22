@@ -79,7 +79,8 @@ describe('searchService order and blank queries', () => {
     localStorageService.saveTasks([
       { id: 'old', title: 'Report one', createdAt: '2026-01-01T00:00:00.000Z' },
       { id: 'new', title: 'Report two', createdAt: '2026-06-01T00:00:00.000Z' },
+      { id: 'edited', title: 'Report three', createdAt: '2025-12-01T00:00:00.000Z', updatedAt: '2026-07-01T00:00:00.000Z' },
     ]);
-    expect(searchService.searchAll('report').tasks.map((t) => t.id)).toEqual(['new', 'old']);
+    expect(searchService.searchAll('report').tasks.map((t) => t.id)).toEqual(['edited', 'new', 'old']);
   });
 });
