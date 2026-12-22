@@ -37,3 +37,10 @@ describe('mergeStoredPresets', () => {
     expect(mergeStoredPresets([], defaults)).toEqual(defaults);
   });
 });
+
+describe('mergeStoredPresets with an older stored edit', () => {
+  it('keeps the built-in value of a field the stored edit lacks', () => {
+    const back = mergeStoredPresets([{ id: 'pomodoro', workTime: 100 }], defaults);
+    expect(back[0]).toMatchObject({ name: 'Pomodoro', color: '#f00', workTime: 100, shortBreak: 300 });
+  });
+});
