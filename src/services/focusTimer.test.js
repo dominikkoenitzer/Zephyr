@@ -112,3 +112,85 @@ describe('finishExpiredPhase', () => {
     expect(finishExpiredPhase()).toBe(false);
   });
 });
+
+describe('finishPhase and finishExpiredPhase edges', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+
+  it('starts the streak over after a day without a session', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 8, 30, 9, 30));
+    try {
+      localStorageService.saveFocusStreak({ count: 4, lastDate: new Date(2026, 8, 28).toDateString() });
+      run(new Date(2026, 8, 30, 9).getTime());
+      expect(localStorageService.getFocusStreak().count).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives no second chime for a break another tab has already ended', () => {
+    localStorageService.saveTimerState({ timeLeft: 1500, isRunning: false, isBreak: false, pomodorosCompleted: 1, workTime: 1500 });
+    finishPhase({ isBreak: true, completed: 1, preset, selectedPreset: 'pomodoro', sessionTask: null, endedAt: Date.now() });
+    expect(notificationService.playChime).not.toHaveBeenCalled();
+  });
+
+  it('gives the long break after the number of sessions the preset sets', () => {
+    const next = finishPhase({
+      isBreak: false, completed: 1, preset: { ...preset, sessionsUntilLongBreak: 2 }, selectedPreset: 'pomodoro',
+      sessionTask: null, endedAt: Date.now() - 1000,
+    });
+    expect(next).toMatchObject({ isBreak: true, timeLeft: 900, longBreak: true });
+  });
+
+  it('says 0 sessions today for a session that ended on an earlier day', () => {
+    run(Date.now() - 2 * 86_400_000);
+    expect(notificationService.createNotification.mock.calls[0][2]).toMatch(/^0 sessions today\./);
+  });
+
+  it('logs an expired session at the length it was started with', () => {
+    localStorageService.saveTimerState({ timeLeft: 0, isRunning: true, isBreak: false, pomodorosCompleted: 0, workTime: 600 });
+    finishExpiredPhase(Date.now() + 1000);
+    expect(localStorageService.getFocusSessions()[0].duration).toBe(600);
+  });
+
+  it('reads a stored preset colour from an old version as its preset token', async () => {
+    const { readPresets } = await import('./focusTimer');
+    localStorage.setItem('focusTimerPresets', JSON.stringify([{ id: 'custom-1', name: 'Mine', color: 'hsl(var(--primary))' }]));
+    expect(readPresets().find((p) => p.id === 'custom-1').color).toBe('hsl(var(--preset-blue))');
+  });
+});
+
+describe('finishing a session, what else it records', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+
+  it('marks the focus timer as used for the first-visit dashboard', () => {
+    run(Date.now() - 1000);
+    expect(localStorageService.getOnboarding().focusStarted).toBe(true);
+  });
+
+  it('finishes the session task from the toast', async () => {
+    const { toast } = await import('sonner');
+    const task = localStorageService.addTask({ title: 'Write' });
+    finishPhase({ isBreak: false, completed: 0, preset, selectedPreset: 'pomodoro', sessionTask: task, endedAt: Date.now() - 1000 });
+    toast.success.mock.calls[0][1].action.onClick();
+    expect(localStorageService.getTasks()[0].completed).toBe(true);
+  });
+
+  it('leaves a running timer saved without a time alone', () => {
+    localStorage.setItem('zephyr_timer_state', JSON.stringify({ timeLeft: 0, isRunning: true, isBreak: false, workTime: 1500 }));
+    expect(finishExpiredPhase(Date.now())).toBe(false);
+  });
+
+  it('counts toward the long break of the selected preset', () => {
+    localStorage.setItem('selectedFocusPreset', 'long');
+    localStorageService.saveTimerState({ timeLeft: 0, isRunning: true, isBreak: false, pomodorosCompleted: 2 });
+    finishExpiredPhase(Date.now() + 1000);
+    expect(localStorageService.getTimerState()).toMatchObject({ isBreak: true, longBreak: true, timeLeft: 20 * 60 });
+  });
+});
