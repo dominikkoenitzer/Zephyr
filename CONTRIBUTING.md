@@ -42,4 +42,4 @@ The browser tests in `e2e/` open the built app and check what a unit test cannot
 
 ## Reporting bugs and requesting features
 
-Use the issue forms under **New issue**. For anything security-sensitive, do **not** open a public issue. Follow [SECURITY.md](SECURITY.md) instead.
+Open an issue on the repository. For anything security-sensitive, do **not** open a public issue. Follow [SECURITY.md](SECURITY.md) instead.
