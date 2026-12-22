@@ -6,6 +6,11 @@
 import { toast } from 'sonner';
 import { localStorageService } from '../services/localStorage';
 
+/** Says that a write did not go through, wherever a task was not saved. */
+export function warnStorageFull() {
+  toast.error('Storage is full. Delete something and try again.');
+}
+
 // The id order of the list each deleted task left, kept for the recent deletes only.
 const orderAtDelete = new Map();
 const KEPT_ORDERS = 50;
@@ -48,7 +53,10 @@ export function deleteTaskWithUndo(taskId) {
   if (index === -1) return null;
   const order = tasks.map((t) => t.id);
   const [removed] = tasks.splice(index, 1);
-  if (!localStorageService.saveTasks(tasks)) return null;
+  if (!localStorageService.saveTasks(tasks)) {
+    warnStorageFull();
+    return null;
+  }
   rememberOrder(taskId, order);
 
   toast('Task deleted', {
@@ -70,7 +78,10 @@ export function clearCompletedWithUndo() {
     return 0;
   }
 
-  if (!localStorageService.saveTasks(tasks.filter((t) => !t.completed))) return 0;
+  if (!localStorageService.saveTasks(tasks.filter((t) => !t.completed))) {
+    warnStorageFull();
+    return 0;
+  }
   const order = tasks.map((t) => t.id);
   removed.forEach(({ task }) => rememberOrder(task.id, order));
   toast(`Cleared ${removed.length} completed task${removed.length === 1 ? '' : 's'}`, {
@@ -90,5 +101,7 @@ export function clearCompletedWithUndo() {
 export function toggleTaskCompleted(taskId) {
   const task = localStorageService.getTasks().find((t) => t.id === taskId);
   if (!task) return null;
-  return localStorageService.updateTask(taskId, { completed: !task.completed });
+  const updated = localStorageService.updateTask(taskId, { completed: !task.completed });
+  if (!updated) warnStorageFull();
+  return updated;
 }
