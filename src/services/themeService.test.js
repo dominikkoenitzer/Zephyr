@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { themeService } from './themeService';
+
+const fakeMedia = (matches) => {
+  const listeners = new Set();
+  return {
+    matches,
+    listeners,
+    addEventListener: (_, fn) => listeners.add(fn),
+    removeEventListener: (_, fn) => listeners.delete(fn),
+  };
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  themeService.mediaQuery = null;
+  themeService.onSystemChange = null;
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('themeService', () => {
+  it('reads an unknown stored theme as system', () => {
+    localStorage.setItem('theme', 'blue');
+    expect(themeService.getPreference()).toBe('system');
+  });
+
+  it('stores an unknown preference as system', () => {
+    expect(themeService.setPreference('blue').preference).toBe('system');
+    expect(localStorage.getItem('theme')).toBe('system');
+  });
+
+  it('resolves system to the colour scheme the device prefers', () => {
+    vi.stubGlobal('matchMedia', () => fakeMedia(true));
+    expect(themeService.resolve('system')).toBe('dark');
+    vi.stubGlobal('matchMedia', () => fakeMedia(false));
+    expect(themeService.resolve('system')).toBe('light');
+  });
+
+  it('cycles light, dark, system and back to light', () => {
+    themeService.setPreference('light');
+    expect([1, 2, 3].map(() => themeService.cyclePreference().preference)).toEqual(['dark', 'system', 'light']);
+  });
+
+  it('keeps one listener on the media query however often it starts', () => {
+    const media = fakeMedia(false);
+    vi.stubGlobal('matchMedia', () => media);
+    themeService.initialize();
+    themeService.initialize();
+    expect(media.listeners.size).toBe(1);
+  });
+});
+
+describe('themeService painting', () => {
+  it('paints light after dark, class and colour scheme both', () => {
+    themeService.applyColorMode('dark');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    themeService.applyColorMode('light');
+    expect(themeService.getCurrentColorMode()).toBe('light');
+    expect(document.documentElement.style.colorScheme).toBe('light');
+  });
+
+  it('leaves a chosen theme alone when the device scheme changes', () => {
+    const media = fakeMedia(false);
+    vi.stubGlobal('matchMedia', () => media);
+    themeService.setPreference('light');
+    themeService.initialize();
+    media.matches = true;
+    media.listeners.forEach((fn) => fn());
+    expect(themeService.getCurrentColorMode()).toBe('light');
+  });
+});
