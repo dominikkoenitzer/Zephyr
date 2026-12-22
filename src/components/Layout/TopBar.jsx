@@ -85,7 +85,8 @@ function TopBar({ onSearchClick }) {
 
   return (
     <header className="sticky top-0 z-40 bg-background/85 px-responsive pt-3 backdrop-blur-xl lg:pl-3">
-      <div className="page-width flex h-(--header-height) items-center gap-3 pb-3">
+      {/* Under 260 px, a phone at 200 percent page zoom, the row wraps instead of pushing its last button off the page. */}
+      <div className="page-width flex h-(--header-height) items-center gap-3 pb-3 max-[260px]:h-auto max-[260px]:min-h-(--header-height) max-[260px]:flex-wrap">
         <Link
           to="/"
           aria-label="Zephyr, go to the dashboard"
