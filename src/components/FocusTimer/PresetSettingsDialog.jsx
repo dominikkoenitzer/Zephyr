@@ -40,7 +40,6 @@ const PresetSettingsDialog = ({
               id="preset-name"
               value={name}
               onChange={(e) => onNameChange(e.target.value)}
-              placeholder="Enter preset name"
               className="w-full"
             />
           </div>
@@ -144,12 +143,8 @@ const PresetSettingsDialog = ({
                       onPresetChange({ ...preset, color: val.toLowerCase() });
                     }
                   }}
-                  placeholder="#eb5f24"
                   className="w-full sm:max-w-[220px] font-mono uppercase"
                 />
-                <p className="text-xs text-muted-foreground">
-                  Pick any color from the wheel or paste a hex value.
-                </p>
               </div>
             </div>
           </div>
