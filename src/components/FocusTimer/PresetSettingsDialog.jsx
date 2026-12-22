@@ -112,7 +112,7 @@ const PresetSettingsDialog = ({
 
           <div className="space-y-4 rounded-2xl bg-accent/60 p-4">
             <div className="flex items-center justify-between gap-3">
-              <label className="text-sm font-medium text-foreground">Color</label>
+              <label htmlFor="preset-color" className="text-sm font-medium text-foreground">Color</label>
               <div className="inline-flex items-center gap-2 rounded-full bg-card px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                 <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: preset.color }} />
                 Live preview
@@ -122,11 +122,11 @@ const PresetSettingsDialog = ({
             <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-4 sm:gap-5 items-center">
               <div className="relative h-20 w-20 rounded-full bg-card p-1.5 shadow-(--shadow-sm)">
                 <input
+                  id="preset-color"
                   type="color"
                   value={colorHex}
                   onChange={(e) => onPresetChange({ ...preset, color: e.target.value })}
                   className="h-full w-full cursor-pointer rounded-full border-2 border-background bg-transparent p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-0 [&::-moz-color-swatch]:border-0"
-                  aria-label="Choose preset color"
                   title="Choose preset color"
                 />
               </div>

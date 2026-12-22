@@ -67,4 +67,11 @@ describe('PresetSettingsDialog copy', () => {
     while (!panel.contains(heading)) panel = panel.parentElement;
     expect(panel.textContent).toBe('ColorLive previewHex value');
   });
+
+  it('names the color input by its Color label', () => {
+    const input = [...document.querySelectorAll('[role="dialog"] label')].find((l) => l.textContent === 'Color')?.control;
+    expect(input?.type).toBe('color');
+    // An aria-label would be read in place of the label.
+    expect(input.hasAttribute('aria-label')).toBe(false);
+  });
 });
