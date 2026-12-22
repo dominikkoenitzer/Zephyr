@@ -354,9 +354,10 @@ class LocalStorageService {
       if (!data) return { count: 0, lastDate: null };
 
       const parsed = JSON.parse(data);
+      // A count that is not a number reads as none, and a last day that is not text as no day.
       return {
-        count: Math.max(0, parsed.count || 0),
-        lastDate: parsed.lastDate || null
+        count: Number.isFinite(parsed.count) ? Math.max(0, parsed.count) : 0,
+        lastDate: isText(parsed.lastDate) && parsed.lastDate ? parsed.lastDate : null
       };
     } catch (error) {
       console.error('Failed to get focus streak:', error);
