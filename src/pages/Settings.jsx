@@ -64,7 +64,8 @@ function SettingRow({ icon: Icon, title, description, children, small = false })
           )}
         </div>
       </div>
-      <div className="shrink-0">{children}</div>
+      {/* max-w-full so a wide control wraps inside the row, since the page clips sideways overflow. */}
+      <div className="max-w-full shrink-0">{children}</div>
     </div>
   );
 }
@@ -194,7 +195,8 @@ function Settings() {
               <div
                 role="radiogroup"
                 aria-label="Theme"
-                className="flex items-center gap-1 rounded-full bg-accent p-1"
+                // Wraps so the three options stay on the page at large zoom.
+                className="flex flex-wrap items-center gap-1 rounded-full bg-accent p-1"
               >
                 {THEME_OPTIONS.map((option) => {
                   const Icon = option.icon;
