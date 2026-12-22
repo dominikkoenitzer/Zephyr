@@ -49,4 +49,22 @@ describe('PresetSettingsDialog copy', () => {
     expect(document.getElementById('preset-hex').hasAttribute('placeholder')).toBe(false);
     expect(dialog.textContent).not.toContain('Pick any color from the wheel or paste a hex value.');
   });
+
+  it('names the two text fields by their labels and gives them no other text', () => {
+    const fields = { 'preset-name': 'Preset name', 'preset-hex': 'Hex value' };
+    for (const [id, label] of Object.entries(fields)) {
+      const field = document.getElementById(id);
+      expect([...field.labels].map((l) => l.textContent)).toEqual([label]);
+      for (const attr of ['aria-label', 'aria-labelledby', 'aria-placeholder', 'aria-description', 'aria-describedby', 'title']) {
+        expect(field.hasAttribute(attr), `${id} ${attr}`).toBe(false);
+      }
+    }
+  });
+
+  it('says nothing in the colour panel beyond its labels', () => {
+    const heading = [...document.querySelectorAll('[role="dialog"] label')].find((l) => l.textContent === 'Color');
+    let panel = document.getElementById('preset-hex');
+    while (!panel.contains(heading)) panel = panel.parentElement;
+    expect(panel.textContent).toBe('ColorLive previewHex value');
+  });
 });
