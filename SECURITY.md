@@ -20,7 +20,7 @@ Please include:
 
 ## Scope
 
-Zephyr has **no backend and no accounts**. Every task, focus session and preference lives in the visitor's own browser in `localStorage` (keys prefixed `zephyr_`, plus the theme and the focus presets); the app makes no `fetch` calls of its own. There is nothing on a server to breach, and nothing to leak between visitors.
+Zephyr has **no backend and no accounts**. Every task, focus session and preference lives in the visitor's own browser in `localStorage` (keys prefixed `zephyr_`, plus the theme, the focus presets and a marker for the last break chime); the app makes no `fetch` calls of its own. There is nothing on a server to breach, and nothing to leak between visitors.
 
 That shape puts the interesting reports here:
 
