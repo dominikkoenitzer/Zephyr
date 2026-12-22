@@ -1,12 +1,6 @@
 import { expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { seed, settle, test } from './helpers';
-
-const fullDate = (offset = 0) => {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return d.toLocaleDateString(undefined, { dateStyle: 'full' });
-};
+import { seed, settle, test, TASKS } from './helpers';
 
 // Open the task editor on a task due tomorrow, then open its date picker.
 async function openPicker(page) {
@@ -50,7 +44,9 @@ test.describe('date picker', () => {
   });
 
   test('the trigger, the panel and the days say what they are', async ({ page }) => {
-    await seed(page);
+    // A month end whose next month starts on a Sunday, so today and tomorrow are in different panels.
+    await page.clock.setFixedTime(new Date(2026, 0, 31, 12));
+    await seed(page, { tasks: [{ ...TASKS.find((t) => t.title === 'Book the dentist'), dueDate: '2026-02-01' }] });
     await page.goto('/tasks');
     await page.getByRole('button', { name: 'Book the dentist', exact: true }).click();
     const trigger = page.locator('#edit-due-trigger');
@@ -62,12 +58,18 @@ test.describe('date picker', () => {
     const panel = page.getByRole('dialog', { name: 'Choose a date' });
     await expect(panel).toBeVisible();
 
-    const today = panel.getByRole('button', { name: fullDate(0), exact: true });
-    await expect(today).toHaveAttribute('aria-current', 'date');
-    const tomorrow = panel.getByRole('button', { name: fullDate(1), exact: true });
+    // Formatted in the page, so the names follow the browser's language as the labels do.
+    const [todayName, tomorrowName] = await page.evaluate(() =>
+      [new Date(2026, 0, 31), new Date(2026, 1, 1)].map((d) => d.toLocaleDateString(undefined, { dateStyle: 'full' })),
+    );
+    const tomorrow = panel.getByRole('button', { name: tomorrowName, exact: true });
     await expect(tomorrow).toHaveAttribute('aria-pressed', 'true');
-    await expect(today).toHaveAttribute('aria-pressed', 'false');
     await expect(tomorrow).not.toHaveAttribute('aria-current', /.*/);
+
+    await panel.getByRole('button', { name: 'Previous month' }).click();
+    const today = panel.getByRole('button', { name: todayName, exact: true });
+    await expect(today).toHaveAttribute('aria-current', 'date');
+    await expect(today).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('light theme: the weekday row and the neighbouring days pass contrast', async ({ page }) => {
