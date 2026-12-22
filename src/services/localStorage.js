@@ -27,14 +27,17 @@ export const EXTRA_BACKUP_KEYS = ['focusTimerPresets', 'selectedFocusPreset', 't
 
 /**
  * Zephyr's keys that describe this browser, not the user's data: when this
- * browser last exported, when it last asked to keep its storage, and the
- * timer as it stands right now. They stay out of a backup, so importing an
- * old file cannot make the last export look older or newer than it was, nor
+ * browser last exported, when it last asked to keep its storage, the timer as
+ * it stands right now, and the last break end it chimed (services/focusTimer).
+ * They stay out of a backup, so importing an old file cannot make the last
+ * export look older or newer than it was, nor
  * bring back a session that was running when the file was made, which the
  * timer would then find long expired and log as finished. "Delete my data"
  * still removes them.
  */
-export const DEVICE_KEYS = [STORAGE_KEYS.LAST_BACKUP, STORAGE_KEYS.PERSIST_ASKED, STORAGE_KEYS.TIMER_STATE];
+export const DEVICE_KEYS = [
+  STORAGE_KEYS.LAST_BACKUP, STORAGE_KEYS.PERSIST_ASKED, STORAGE_KEYS.TIMER_STATE, 'focusTimerBreakChimed',
+];
 
 export const isBackupKey = (key) =>
   typeof key === 'string'
@@ -84,6 +87,9 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 
 const isText = (value) => typeof value === 'string';
 
+// A stored task is a record; anything else in the list is not one the readers can use.
+const isRecord = (entry) => !!entry && typeof entry === 'object' && !Array.isArray(entry);
+
 /**
  * The stored task record, read leniently. `cleared` holds the finished tasks
  * that have left the list (Clear completed, or a delete), as
@@ -132,7 +138,8 @@ const DAMAGED_TASKS_KEY = `${STORAGE_KEYS.TASKS}_damaged`;
 
 const readsAsTaskRecord = (raw) => {
   try {
-    return Array.isArray(JSON.parse(raw)?.tasks);
+    const tasks = JSON.parse(raw)?.tasks;
+    return Array.isArray(tasks) && tasks.every(isRecord);
   } catch {
     return false;
   }
@@ -221,7 +228,8 @@ class LocalStorageService {
       const parsed = JSON.parse(data);
       // A due date that is not text reads as none, and tags keep only the
       // text in a list, so no reader trips over them.
-      return (parsed.tasks || []).map((task) => {
+      // An entry that is not a record is skipped, so the tasks around it still show.
+      return (parsed.tasks || []).filter(isRecord).map((task) => {
         let read = task;
         if (task?.dueDate != null && typeof task.dueDate !== 'string') read = { ...read, dueDate: null };
         if (task?.tags != null && !(Array.isArray(task.tags) && task.tags.every(isText))) {
@@ -349,9 +357,10 @@ class LocalStorageService {
       if (!data) return { count: 0, lastDate: null };
 
       const parsed = JSON.parse(data);
+      // A count that is not a number reads as none, and a last day that is not text as no day.
       return {
-        count: Math.max(0, parsed.count || 0),
-        lastDate: parsed.lastDate || null
+        count: Number.isFinite(parsed.count) ? Math.max(0, parsed.count) : 0,
+        lastDate: isText(parsed.lastDate) && parsed.lastDate ? parsed.lastDate : null
       };
     } catch (error) {
       console.error('Failed to get focus streak:', error);

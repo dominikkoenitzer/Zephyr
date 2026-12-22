@@ -32,6 +32,7 @@ const THEME_OPTIONS = [
 
 const readStorageInfo = () => localStorageService.getStorageInfo();
 const readLastBackup = () => localStorageService.getLastBackup();
+const readNotificationSettings = () => notificationService.getSettings();
 
 const pill = 'rounded-full bg-card px-2.5 py-0.5 text-[12px] font-semibold text-foreground';
 
@@ -64,7 +65,8 @@ function SettingRow({ icon: Icon, title, description, children, small = false })
           )}
         </div>
       </div>
-      <div className="shrink-0">{children}</div>
+      {/* max-w-full so a wide control wraps inside the row, since the page clips sideways overflow. */}
+      <div className="max-w-full shrink-0">{children}</div>
     </div>
   );
 }
@@ -72,7 +74,8 @@ function SettingRow({ icon: Icon, title, description, children, small = false })
 function Settings() {
   usePageMeta(ROUTE_META['/settings']);
 
-  const [notificationSettings, setNotificationSettings] = useState(notificationService.getSettings());
+  // Live, so a switch changed in another tab is shown here and not written back.
+  const [notificationSettings, refreshNotificationSettings] = useStoreValue(readNotificationSettings);
   const [showClearDialog, setShowClearDialog] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const importInputRef = useRef(null);
@@ -144,8 +147,8 @@ function Settings() {
 
   const handleNotificationSettingsChange = (updates) => {
     const newSettings = { ...notificationSettings, ...updates };
-    setNotificationSettings(newSettings);
     notificationService.saveSettings(newSettings);
+    refreshNotificationSettings();
 
     // Restart checking with new settings
     notificationService.stopChecking();
@@ -163,7 +166,7 @@ function Settings() {
       // Only what Zephyr owns, and counted before it goes (lib/backup).
       deleteAllData();
 
-      setNotificationSettings(notificationService.getSettings());
+      refreshNotificationSettings();
       toast.success('All data deleted.');
 
       setTimeout(() => window.location.reload(), 1600);
@@ -194,7 +197,8 @@ function Settings() {
               <div
                 role="radiogroup"
                 aria-label="Theme"
-                className="flex items-center gap-1 rounded-full bg-accent p-1"
+                // Wraps so the three options stay on the page at large zoom.
+                className="flex flex-wrap items-center gap-1 rounded-full bg-accent p-1"
               >
                 {THEME_OPTIONS.map((option) => {
                   const Icon = option.icon;

@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { toast } from 'sonner';
-import { clearCompletedWithUndo, deleteTaskWithUndo } from './taskActions';
+import { clearCompletedWithUndo, deleteTaskWithUndo, toggleTaskCompleted } from './taskActions';
 import { dashboardStats } from './dashboard';
 import { localStorageService } from '../services/localStorage';
 
-vi.mock('sonner', () => ({ toast: vi.fn() }));
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 const task = (id, completed = false) => ({ id, title: `Task ${id}`, completed, tags: [], subtasks: [] });
 const ids = () => localStorageService.getTasks().map((t) => t.id);
@@ -199,5 +199,13 @@ describe('the Done count around Clear completed', () => {
     localStorage.clear();
     localStorage.setItem('zephyr_tasks', stored);
     expect(done()).toBe(2);
+  });
+});
+
+describe('toggleTaskCompleted', () => {
+  it('finishes an open task and reopens a finished one', () => {
+    localStorageService.saveTasks([task('a')]);
+    expect(toggleTaskCompleted('a').completed).toBe(true);
+    expect(toggleTaskCompleted('a').completed).toBe(false);
   });
 });

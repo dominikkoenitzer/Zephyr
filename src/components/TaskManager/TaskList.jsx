@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { localStorageService } from '../../services/localStorage';
 import { parseQuickTask } from '../../lib/quickParse';
-import { clearCompletedWithUndo, deleteTaskWithUndo } from '../../lib/taskActions';
+import { clearCompletedWithUndo, deleteTaskWithUndo, warnStorageFull } from '../../lib/taskActions';
 import {
   TASK_GROUPS, TASK_VIEWS, TASK_VIEW_IDS, bucketOf, collectTags, countsByView, filterActive, groupTasks, tagInUse,
 } from '../../lib/taskFilters';
@@ -147,7 +147,10 @@ const TaskList = () => {
       dueDate: parsed.dueDate || null,
       tags: parsed.tags,
     });
-    if (!added) return;
+    if (!added) {
+      warnStorageFull();
+      return;
+    }
     localStorageService.saveOnboarding({ taskAdded: true });
 
     // Keep the input focused so you can add several tasks in a row.
@@ -155,10 +158,13 @@ const TaskList = () => {
     newTaskInputRef.current?.focus();
   };
 
+  // A task deleted in another tab was not saved because it is gone, not because the store is full.
+  const stillStored = (taskId) => localStorageService.getTasks().some((t) => t.id === taskId);
+
   const toggleTask = (taskId) => {
     const task = tasks.find((t) => t.id === taskId);
-    if (task) {
-      localStorageService.updateTask(taskId, { completed: !task.completed });
+    if (task && !localStorageService.updateTask(taskId, { completed: !task.completed }) && stillStored(taskId)) {
+      warnStorageFull();
     }
   };
 
@@ -182,6 +188,8 @@ const TaskList = () => {
         focusAfterEditRef.current = { next: placeOf(saved) ? saved : rowAfter(saved.id) };
       }
       setEditingTask(null);
+    } else if (stillStored(editingTask.id)) {
+      warnStorageFull();
     }
   };
 

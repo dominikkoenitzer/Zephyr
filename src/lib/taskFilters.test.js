@@ -209,3 +209,14 @@ describe('tagInUse', () => {
     expect(filterActive(tasks, { tag: tagInUse('gone', tasks) }, TODAY)).toHaveLength(2);
   });
 });
+
+describe('the week and Upcoming edges', () => {
+  it('puts a task due in seven days under This week and one due in eight under Later', () => {
+    expect(bucketOf(task('a', { dueDate: '2026-08-28' }), TODAY)).toBe('week');
+    expect(bucketOf(task('b', { dueDate: '2026-08-29' }), TODAY)).toBe('later');
+  });
+
+  it('shows tasks due later than this week in Upcoming', () => {
+    expect(matchesView(task('a', { dueDate: '2026-12-01' }), 'upcoming', TODAY)).toBe(true);
+  });
+});
