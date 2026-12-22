@@ -68,3 +68,18 @@ describe('searchService', () => {
     expect(searchService.searchAll('#12').tasks.map((t) => t.matchType)).toEqual(['title']);
   });
 });
+
+describe('searchService order and blank queries', () => {
+  it('finds nothing for a query of spaces', () => {
+    localStorageService.addTask({ title: 'Buy groceries' });
+    expect(searchService.searchAll('   ').tasks).toEqual([]);
+  });
+
+  it('lists the most recently changed of equal matches first', () => {
+    localStorageService.saveTasks([
+      { id: 'old', title: 'Report one', createdAt: '2026-01-01T00:00:00.000Z' },
+      { id: 'new', title: 'Report two', createdAt: '2026-06-01T00:00:00.000Z' },
+    ]);
+    expect(searchService.searchAll('report').tasks.map((t) => t.id)).toEqual(['new', 'old']);
+  });
+});
