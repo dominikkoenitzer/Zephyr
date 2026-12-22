@@ -32,6 +32,7 @@ const THEME_OPTIONS = [
 
 const readStorageInfo = () => localStorageService.getStorageInfo();
 const readLastBackup = () => localStorageService.getLastBackup();
+const readNotificationSettings = () => notificationService.getSettings();
 
 const pill = 'rounded-full bg-card px-2.5 py-0.5 text-[12px] font-semibold text-foreground';
 
@@ -72,7 +73,8 @@ function SettingRow({ icon: Icon, title, description, children, small = false })
 function Settings() {
   usePageMeta(ROUTE_META['/settings']);
 
-  const [notificationSettings, setNotificationSettings] = useState(notificationService.getSettings());
+  // Live, so a switch changed in another tab is shown here and not written back.
+  const [notificationSettings, refreshNotificationSettings] = useStoreValue(readNotificationSettings);
   const [showClearDialog, setShowClearDialog] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const importInputRef = useRef(null);
@@ -144,8 +146,8 @@ function Settings() {
 
   const handleNotificationSettingsChange = (updates) => {
     const newSettings = { ...notificationSettings, ...updates };
-    setNotificationSettings(newSettings);
     notificationService.saveSettings(newSettings);
+    refreshNotificationSettings();
 
     // Restart checking with new settings
     notificationService.stopChecking();
@@ -163,7 +165,7 @@ function Settings() {
       // Only what Zephyr owns, and counted before it goes (lib/backup).
       deleteAllData();
 
-      setNotificationSettings(notificationService.getSettings());
+      refreshNotificationSettings();
       toast.success('All data deleted.');
 
       setTimeout(() => window.location.reload(), 1600);
