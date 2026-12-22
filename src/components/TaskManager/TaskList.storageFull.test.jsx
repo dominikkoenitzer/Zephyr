@@ -113,6 +113,24 @@ describe('the task list when the store will not take a write', () => {
     expect(document.getElementById('edit-task-title')).not.toBeNull();
   });
 
+  it('says nothing about a full store when the edited task was deleted in another tab', async () => {
+    localStorageService.saveTasks([task('a', 'Stand-in task')]);
+    openList();
+    await settle();
+
+    press(container.querySelector('button[aria-label^="Edit"]'));
+    await settle();
+    act(() => { localStorageService.saveTasks([]); });
+    await settle();
+
+    const title = document.getElementById('edit-task-title');
+    type(title, 'Stand-in task, renamed');
+    press([...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent === 'Save'));
+    await settle();
+
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('says nothing while the store still takes writes', async () => {
     openList();
 

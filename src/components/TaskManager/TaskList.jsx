@@ -158,9 +158,12 @@ const TaskList = () => {
     newTaskInputRef.current?.focus();
   };
 
+  // A task deleted in another tab was not saved because it is gone, not because the store is full.
+  const stillStored = (taskId) => localStorageService.getTasks().some((t) => t.id === taskId);
+
   const toggleTask = (taskId) => {
     const task = tasks.find((t) => t.id === taskId);
-    if (task && !localStorageService.updateTask(taskId, { completed: !task.completed })) {
+    if (task && !localStorageService.updateTask(taskId, { completed: !task.completed }) && stillStored(taskId)) {
       warnStorageFull();
     }
   };
@@ -185,7 +188,7 @@ const TaskList = () => {
         focusAfterEditRef.current = { next: placeOf(saved) ? saved : rowAfter(saved.id) };
       }
       setEditingTask(null);
-    } else {
+    } else if (stillStored(editingTask.id)) {
       warnStorageFull();
     }
   };
