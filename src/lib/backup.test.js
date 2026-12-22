@@ -204,6 +204,13 @@ describe('deleteAllData', () => {
     expect(localStorage.getItem('unrelated-app')).toBe('keep me');
   });
 
+  it('takes the break chime marker too, though a backup leaves it out', () => {
+    localStorage.setItem('focusTimerBreakChimed', JSON.stringify({ key: 'break-1', at: 1 }));
+
+    deleteAllData();
+    expect(localStorage.getItem('focusTimerBreakChimed')).toBeNull();
+  });
+
   it('tells the open views that everything changed', () => {
     const seen = [];
     const listen = (e) => seen.push(e.detail.key);
