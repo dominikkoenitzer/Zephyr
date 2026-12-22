@@ -260,3 +260,36 @@ describe('parseQuickTask: 29 February without a year', () => {
     expect(parseQuickTask('Party 2/30').dueDate).toBeNull();
   });
 });
+
+describe('parseQuickTask on a known day', () => {
+  // Friday 21 August 2026, mid-morning.
+  const on = (text) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 7, 21, 10, 0));
+    try {
+      return parseQuickTask(text);
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('reads the weekday of today as the same day next week', () => {
+    expect(on('Gym friday').dueDate).toBe('2026-08-28');
+  });
+
+  it('reads the month and day of today as today', () => {
+    expect(on('Pay rent aug 21').dueDate).toBe('2026-08-21');
+  });
+
+  it('reads next week as seven days on', () => {
+    expect(on('Plan next week').dueDate).toBe('2026-08-28');
+  });
+
+  it('keeps the first date it finds and leaves a later one in the title', () => {
+    expect(on('Prep monday slides tomorrow')).toMatchObject({ dueDate: '2026-08-24', title: 'Prep slides tomorrow' });
+  });
+
+  it('takes no day from an hour of 0 with am or pm', () => {
+    expect(on('Call 0pm').dueDate).toBeNull();
+  });
+});
