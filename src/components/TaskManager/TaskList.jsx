@@ -390,7 +390,7 @@ const TaskList = () => {
                 title="Start a focus session"
                 onClick={(e) => {
                   e.stopPropagation();
-                  navigate(`/focus?taskId=${task.id}&title=${encodeURIComponent(task.title)}&start=1`);
+                  navigate('/focus?start=1', { state: { task: { id: task.id, title: task.title } } });
                 }}
                 className={cn(roundAction, 'hover:text-foreground')}
               >
@@ -823,9 +823,9 @@ const TaskList = () => {
                     size="sm"
                     className="text-muted-foreground hover:text-foreground"
                     onClick={() =>
-                      navigate(
-                        `/focus?taskId=${editingTask.id}&title=${encodeURIComponent(editingTask.title)}&start=1`
-                      )
+                      navigate('/focus?start=1', {
+                        state: { task: { id: editingTask.id, title: editingTask.title } },
+                      })
                     }
                   >
                     <TimerIcon className="mr-1.5 h-4 w-4" />
