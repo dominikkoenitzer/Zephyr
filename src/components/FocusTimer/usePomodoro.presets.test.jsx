@@ -3,13 +3,15 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock('../../services/notificationService', async (importOriginal) => {
   const { notificationService: real } = await importOriginal();
-  return { notificationService: { allows: real.allows.bind(real), createNotification: vi.fn(), playChime: vi.fn(), showOsNotification: vi.fn() } };
+  return { notificationService: { allows: real.allows.bind(real), createNotification: vi.fn(), playChime: vi.fn(), unlockSound: vi.fn(), showOsNotification: vi.fn() } };
 });
 const { usePomodoro } = await import('./usePomodoro');
 const { localStorageService } = await import('../../services/localStorage');
+const { notificationService } = await import('../../services/notificationService');
+const { toast } = await import('sonner');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 let container; let root; let timer;
@@ -66,5 +68,62 @@ describe('usePomodoro, Z2 and Z3', () => {
     act(() => timer.handleCreatePreset());
     expect([timer.isBreak, timer.timeLeft, timer.currentSessionTime]).toEqual([true, 300, 300]);
     expect(localStorageService.getTimerState().sessionTotal).toBe(300);
+  });
+});
+
+describe('presets the browser does not take', () => {
+  const reading = { id: 'reading', name: 'Reading', color: '#123456', workTime: 1200, shortBreak: 300, longBreak: 900, sessionsUntilLongBreak: 4 };
+  const writing = { ...reading, id: 'writing', name: 'Writing', workTime: 2400 };
+  const ids = () => timer.presets.map((p) => p.id);
+  const refuse = (name) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('No.', name); });
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    localStorage.setItem('focusTimerPresets', JSON.stringify([reading, writing]));
+    localStorage.setItem('selectedFocusPreset', 'reading');
+    mount();
+  });
+  afterEach(() => { vi.restoreAllMocks(); act(() => root.unmount()); container.remove(); });
+
+  it('a preset edit that did not fit leaves the dialog open and says why', () => {
+    act(() => { timer.setEditingPreset(reading); timer.setNewPresetName('Long read'); timer.setIsSettingsOpen(true); });
+    refuse('QuotaExceededError');
+    act(() => timer.handleSavePreset());
+    expect(toast.error).toHaveBeenCalledWith('Storage is full. Delete something and try again.');
+    expect([timer.isSettingsOpen, timer.newPresetName]).toEqual([true, 'Long read']);
+    expect(timer.currentPreset.name).toBe('Reading');
+  });
+
+  it('a new preset that did not fit is not made', () => {
+    const before = ids();
+    refuse('QuotaExceededError');
+    act(() => timer.handleCreatePreset());
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect([ids(), timer.isSettingsOpen]).toEqual([before, false]);
+  });
+
+  it('a choice in a browser that blocks site data holds for the visit, without a word', () => {
+    refuse('SecurityError');
+    act(() => timer.handlePresetChange('writing'));
+    expect([timer.selectedPreset, timer.timeLeft]).toEqual(['writing', 2400]);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('a delete that was not saved leaves the preset where it is', () => {
+    refuse('QuotaExceededError');
+    act(() => timer.handleDeletePreset('reading'));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect([ids().includes('reading'), timer.selectedPreset]).toEqual([true, 'reading']);
+  });
+
+  it('Start opens the sound while the click still counts', () => {
+    act(() => timer.toggleTimer());
+    expect(notificationService.unlockSound).toHaveBeenCalledTimes(1);
+    act(() => timer.toggleTimer());
+    expect(notificationService.unlockSound).toHaveBeenCalledTimes(1);
   });
 });

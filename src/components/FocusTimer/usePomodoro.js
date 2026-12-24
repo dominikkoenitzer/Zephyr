@@ -9,8 +9,8 @@ import { ROUTE_META } from '../../routes/meta';
 import { formatTime } from '../../lib/time';
 import { longBreakDue as isLongBreakDue } from '../../lib/timer';
 import { useStoreValue } from '../../hooks/useStore';
-import { finishPhase, PRESETS_KEY, readPresets, SELECTED_PRESET_KEY } from '../../services/focusTimer';
-import { presetsToStore } from '../../lib/presets';
+import { finishPhase, readPresets, savePresets, SELECTED_PRESET_KEY } from '../../services/focusTimer';
+import { warnStorageFull } from '../../lib/taskActions';
 
 // Re-exported so the Focus page keeps importing it from here.
 export { formatTime };
@@ -277,6 +277,7 @@ export function usePomodoro() {
   useEffect(() => {
     if (!hasAutoStarted) return;
     localStorageService.saveOnboarding({ focusStarted: true });
+    notificationService.unlockSound();
     askToNotify();
   }, [hasAutoStarted]);
 
@@ -398,6 +399,7 @@ export function usePomodoro() {
   const toggleTimer = () => {
     if (!isRunning) {
       localStorageService.saveOnboarding({ focusStarted: true });
+      notificationService.unlockSound();
       askToNotify();
     }
     setIsRunning(!isRunning);
@@ -501,10 +503,16 @@ export function usePomodoro() {
     return () => document.removeEventListener('keydown', onKeyDown);
   });
 
+  /** Chooses a preset. The choice holds for this visit even when it could not be saved. */
+  const selectPreset = (presetId) => {
+    setSelectedPreset(presetId);
+    // A browser that blocks site data was named when the app opened; saying it on every choice helps nobody.
+    if (!localStorageService.saveValue(SELECTED_PRESET_KEY, presetId) && !localStorageService.writeRefused) warnStorageFull();
+  };
+
   const handlePresetChange = (presetId) => {
     if (presetId === selectedPreset) return;
-    setSelectedPreset(presetId);
-    localStorage.setItem('selectedFocusPreset', presetId);
+    selectPreset(presetId);
     setIsRunning(false);
     const preset = presets.find(p => p.id === presetId);
     if (preset) {
@@ -513,8 +521,6 @@ export function usePomodoro() {
   };
 
   const handleSavePreset = () => {
-    // Saved, so a later Cancel no longer takes it back.
-    createdPresetRef.current = null;
     if (!editingPreset || !newPresetName.trim()) return;
     
     const updatedPreset = { ...editingPreset, name: newPresetName.trim() };
@@ -522,11 +528,16 @@ export function usePomodoro() {
       p.id === editingPreset.id ? updatedPreset : p
     );
     
+    // Not saved: the dialog stays open with the edit in it.
+    if (!savePresets(updatedPresets)) {
+      warnStorageFull();
+      return;
+    }
+    // Saved, so a later Cancel no longer takes it back.
+    createdPresetRef.current = null;
     setPresets(updatedPresets);
-    localStorage.setItem(PRESETS_KEY, JSON.stringify(presetsToStore(updatedPresets, DEFAULT_PRESETS)));
-    
+
     if (selectedPreset === editingPreset.id) {
-      setSelectedPreset(editingPreset.id);
       const currentTime = lengthOf(updatedPreset, isBreak, longBreak);
       // Only a timer at rest takes the new length; a paused session keeps
       // the time it had left.
@@ -556,13 +567,15 @@ export function usePomodoro() {
     };
     
     const updatedPresets = [...presets, newPreset];
+    if (!savePresets(updatedPresets)) {
+      warnStorageFull();
+      return;
+    }
     setPresets(updatedPresets);
-    localStorage.setItem(PRESETS_KEY, JSON.stringify(presetsToStore(updatedPresets, DEFAULT_PRESETS)));
     // Chosen, and remembered as chosen, only while the timer is at rest: a
     // session under way keeps the preset it started with.
     if (!isRunning && timeLeft === currentSessionTime) {
-      setSelectedPreset(newPreset.id);
-      localStorage.setItem(SELECTED_PRESET_KEY, newPreset.id);
+      selectPreset(newPreset.id);
       startPhaseAt(lengthOf(newPreset, isBreak, longBreak));
     }
     createdPresetRef.current = { id: newPreset.id, previous: selectedPreset };
@@ -573,14 +586,16 @@ export function usePomodoro() {
 
   const handleDeletePreset = (presetId) => {
     if (DEFAULT_PRESETS.find(p => p.id === presetId)) return;
-    
+
     const updatedPresets = presets.filter(p => p.id !== presetId);
+    if (!savePresets(updatedPresets)) {
+      warnStorageFull();
+      return;
+    }
     setPresets(updatedPresets);
-    localStorage.setItem(PRESETS_KEY, JSON.stringify(presetsToStore(updatedPresets, DEFAULT_PRESETS)));
-    
+
     if (selectedPreset === presetId) {
-      setSelectedPreset('pomodoro');
-      localStorage.setItem('selectedFocusPreset', 'pomodoro');
+      selectPreset('pomodoro');
       // A session under way keeps its length; a timer at rest or paused
       // starts over on the preset it falls back to.
       const fallback = updatedPresets.find((p) => p.id === 'pomodoro') || updatedPresets[0];
@@ -599,11 +614,10 @@ export function usePomodoro() {
       // before it comes back.
       const updatedPresets = presets.filter((p) => p.id !== created.id);
       setPresets(updatedPresets);
-      localStorage.setItem(PRESETS_KEY, JSON.stringify(presetsToStore(updatedPresets, DEFAULT_PRESETS)));
+      if (!savePresets(updatedPresets)) warnStorageFull();
       if (selectedPreset === created.id) {
         const previous = updatedPresets.find((p) => p.id === created.previous) || updatedPresets[0];
-        setSelectedPreset(previous.id);
-        localStorage.setItem(SELECTED_PRESET_KEY, previous.id);
+        selectPreset(previous.id);
         if (!isRunning) startPhaseAt(lengthOf(previous, isBreak, longBreak));
       }
     }

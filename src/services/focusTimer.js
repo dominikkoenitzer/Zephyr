@@ -7,7 +7,7 @@ import { localStorageService } from './localStorage';
 import { notificationService } from './notificationService';
 import { DEFAULT_PRESETS, normalizePresetColor } from '../components/FocusTimer/presets';
 import { focusToday } from '../lib/dashboard';
-import { mergeStoredPresets } from '../lib/presets';
+import { mergeStoredPresets, presetsToStore } from '../lib/presets';
 import { longBreakDue, nextPhase } from '../lib/timer';
 
 export const PRESETS_KEY = 'focusTimerPresets';
@@ -88,6 +88,13 @@ export function readPresets() {
     return [...DEFAULT_PRESETS];
   }
 }
+
+/** Stores the presets worth keeping. False if the browser did not take them. */
+export const savePresets = (presets) =>
+  localStorageService.saveValue(PRESETS_KEY, JSON.stringify(presetsToStore(presets, DEFAULT_PRESETS)));
+
+// The end of the last session that could not be saved.
+let unsavedEnd = null;
 
 /** Counts the day the session ended on, which is not always today. */
 const updateStreak = (endedAt) => {
@@ -183,6 +190,8 @@ export function finishPhase({
       // The break end writes no notification record, so its chime has to be
       // asked for directly or the timer simply goes quiet.
       notificationService.playChime('timer');
+      // The system notification may be denied and the sound off, so the app says it too.
+      toast.success('Break over', { description: next.isRunning ? 'The next session has started.' : 'The next session is ready when you are.' });
     });
     return next;
   }
@@ -197,7 +206,19 @@ export function finishPhase({
   );
   if (alreadyLogged) return next;
   sessions.push({ date: endedIso, duration: logged, type: 'work', task: sessionTask });
-  localStorageService.saveFocusSessions(sessions);
+  if (!localStorageService.saveFocusSessions(sessions)) {
+    // The session is not in the log, so nothing may count it or call it saved. A storage too full for the
+    // timer itself brings the shell back here every second, and once is enough.
+    if (unsavedEnd === endedAt) return next;
+    unsavedEnd = endedAt;
+    const reason = localStorageService.writeRefused
+      ? 'This browser is not letting Zephyr save.'
+      : 'Storage is full. Delete something so the next one is kept.';
+    notificationService.createNotification('timer', 'Session not saved', reason, { type: 'navigate', path: '/focus' }, {}, `timer:complete:${endedAt}`);
+    notificationService.showOsNotification('timer', 'Session not saved', reason);
+    toast.error('Session not saved', { id: 'session-not-saved', description: reason, duration: 8000 });
+    return next;
+  }
   localStorageService.saveOnboarding({ focusStarted: true });
   updateStreak(endedAt);
   localStorageService.saveLastSession({

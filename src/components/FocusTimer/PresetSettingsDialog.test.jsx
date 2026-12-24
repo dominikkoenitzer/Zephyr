@@ -74,4 +74,20 @@ describe('PresetSettingsDialog copy', () => {
     // An aria-label would be read in place of the label.
     expect(input.hasAttribute('aria-label')).toBe(false);
   });
+
+  it('marks a hex value that is not whole, until it is', () => {
+    const show = (colorDraft) => act(() => {
+      root.render(
+        <PresetSettingsDialog open onOpenChange={noop} preset={preset} onPresetChange={noop} name="" onNameChange={noop}
+          colorDraft={colorDraft} onColorDraftChange={noop} colorHex="#123456" onSave={noop} onCancel={noop} />
+      );
+    });
+    const field = document.getElementById('preset-hex');
+    show('#12345');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(field.getAttribute('aria-describedby')).textContent).toBe('Enter # and six characters from 0 to 9 and A to F.');
+    show('#12345a');
+    expect(field.hasAttribute('aria-invalid')).toBe(false);
+    expect(document.getElementById('preset-hex-error').textContent).toBe('');
+  });
 });

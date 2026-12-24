@@ -96,3 +96,15 @@ describe('TaskList while an input method composes', () => {
     expect(input.value).toBe('');
   });
 });
+
+describe('what quick add understood', () => {
+  it('is said politely, from a region that was there before the text', () => {
+    openList();
+    const form = container.querySelector('input[aria-label="Add a task"]').form;
+    const said = form.querySelector('[aria-live="polite"]');
+    expect(said.textContent).toBe('');
+    type(form.querySelector('input'), 'Call the bank #money');
+    expect(form.querySelector('[aria-live="polite"]')).toBe(said);
+    expect(said.textContent).toContain('#money');
+  });
+});

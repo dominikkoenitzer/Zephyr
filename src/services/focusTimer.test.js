@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('./notificationService', () => ({
   notificationService: { createNotification: vi.fn(), playChime: vi.fn(), showOsNotification: vi.fn() },
 }));
@@ -8,6 +8,7 @@ vi.mock('./notificationService', () => ({
 const { finishExpiredPhase, finishPhase } = await import('./focusTimer');
 const { localStorageService } = await import('./localStorage');
 const { notificationService } = await import('./notificationService');
+const { toast } = await import('sonner');
 
 const preset = { workTime: 1500, shortBreak: 300, longBreak: 900, sessionsUntilLongBreak: 4 };
 const run = (endedAt) =>
@@ -62,6 +63,45 @@ describe('finishPhase', () => {
     expect(sessions[0]).toEqual(earlier);
     expect(new Date(sessions[1].date).getTime()).toBe(endedAt);
     expect(notificationService.createNotification).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the end of a phase, said in the app', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('does not call a session saved that the full storage did not take', () => {
+    localStorageService.saveFocusStreak({ count: 2, lastDate: new Date(2020, 0, 1).toDateString() });
+    const real = Storage.prototype.setItem;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+      if (key === 'zephyr_focus_sessions') throw new DOMException('Full.', 'QuotaExceededError');
+      return real.call(this, key, value);
+    });
+
+    const endedAt = Date.now();
+    const next = run(endedAt);
+    run(endedAt);
+    expect(next.isBreak).toBe(true);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error.mock.calls[0][0]).toBe('Session not saved');
+    expect(notificationService.createNotification.mock.calls.map((c) => c[1])).toEqual(['Session not saved']);
+    expect(notificationService.showOsNotification.mock.calls.map((c) => c[1])).toEqual(['Session not saved']);
+    expect(localStorageService.getFocusStreak().count).toBe(2);
+    expect(localStorageService.getLastSession()).toBeNull();
+  });
+
+  it('says once in the app that a break is over', async () => {
+    finishPhase({
+      isBreak: true, completed: 1, preset, selectedPreset: 'pomodoro', sessionTask: null,
+      autoStartBreaks: false, autoStartFocus: false, endedAt: Date.now(),
+    });
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith('Break over', { description: 'The next session is ready when you are.' });
   });
 });
 
