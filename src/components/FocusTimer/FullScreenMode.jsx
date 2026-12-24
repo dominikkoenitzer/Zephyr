@@ -22,7 +22,8 @@ const FullScreenMode = ({
   onExit,
   formatTime,
   preset,
-  isBreak = false
+  isBreak = false,
+  skipDisabled = false
 }) => {
   const rootRef = useRef(null);
   const toggleRef = useRef(null);
@@ -94,7 +95,14 @@ const FullScreenMode = ({
           >
             {isRunning ? <Pause className="h-8 w-8" strokeWidth={2.5} /> : <Play className="ml-1 h-8 w-8" strokeWidth={2.5} />}
           </button>
-          <button type="button" onClick={onSkip} aria-label="Skip session" title="Skip (S)" className={roundControl}>
+          <button
+            type="button"
+            onClick={onSkip}
+            aria-label="Skip session"
+            title="Skip (S)"
+            aria-disabled={skipDisabled}
+            className={`${roundControl} aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-hero-foreground/10`}
+          >
             <SkipForward className="h-5 w-5" />
           </button>
         </div>

@@ -50,3 +50,16 @@ for (const [name, [start, begin]] of Object.entries(ways)) {
     expect(addresses.filter((address) => /title|doctor/i.test(address))).toEqual([]);
   });
 }
+
+test('"Focus on this" opened in a new tab keeps the name of the task', async ({ page, context }) => {
+  await seed(page, { sessions: [], tasks: [TASK] });
+  await page.goto('/');
+  const address = await page.getByRole('link', { name: 'Focus on this' }).getAttribute('href');
+  expect(address).not.toMatch(/title|doctor/i);
+  // The test browser refuses new windows, so the tab is opened by hand with the link's address.
+  const tab = await context.newPage();
+  await tab.goto(address);
+  await expect(tab.getByRole('button', { name: 'Pause timer' })).toBeVisible();
+  await expect(tab.getByText(TITLE).first()).toBeVisible();
+  await expect.poll(() => new URL(tab.url()).search).toBe('');
+});

@@ -57,6 +57,20 @@ describe('a task write the store will not take', () => {
     expect(toast.error).toHaveBeenCalledWith(FULL);
   });
 
+  it('does not call storage that the browser blocks full', () => {
+    localStorageService.saveTasks([task('a'), task('b')]);
+    // The write is refused the way a browser that blocks site data refuses it.
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      const blocked = new Error('Access is denied for this document.');
+      blocked.name = 'SecurityError';
+      throw blocked;
+    });
+
+    expect(deleteTaskWithUndo('a')).toBeNull();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error.mock.calls[0][0]).not.toBe(FULL);
+  });
+
   it('says nothing while the store still takes writes', () => {
     localStorageService.saveTasks([task('a', true)]);
 

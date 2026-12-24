@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import TaskList from './TaskList';
 import { localStorageService } from '../../services/localStorage';
 
@@ -74,5 +74,30 @@ describe('TaskList when a save fails', () => {
 
     expect(document.getElementById('edit-task-title')?.value).toBe('Call the bank at nine');
     expect(localStorageService.getTasks()[0].title).toBe('Call the bank');
+  });
+});
+
+const FocusProbe = () => <p data-probe>{useLocation().state?.task?.title}</p>;
+
+describe('TaskList editor Focus button', () => {
+  it('starts the session under the saved title, not the unsaved draft', () => {
+    const task = localStorageService.addTask({ title: 'Call the bank' });
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={[`/tasks?task=${task.id}`]}>
+          <Routes>
+            <Route path="/tasks" element={<TaskList />} />
+            <Route path="/focus" element={<FocusProbe />} />
+          </Routes>
+        </MemoryRouter>
+      );
+    });
+    type(document.getElementById('edit-task-title'), '');
+    const focus = [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent === 'Focus');
+    act(() => focus.click());
+    expect(container.querySelector('[data-probe]').textContent).toBe('Call the bank');
   });
 });

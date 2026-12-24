@@ -71,9 +71,10 @@ const chimeOncePerBreakEnd = (key, chime) => {
 
 /** Saved presets: the built-ins with any stored edits, then the custom ones. */
 export function readPresets() {
-  const saved = localStorage.getItem(PRESETS_KEY);
-  if (!saved) return [...DEFAULT_PRESETS];
   try {
+    // Inside the try: a browser that blocks site data throws on the read itself.
+    const saved = localStorage.getItem(PRESETS_KEY);
+    if (!saved) return [...DEFAULT_PRESETS];
     // An entry that is not a record is skipped, so the presets around it still load.
     const parsed = JSON.parse(saved)
       .filter((p) => !!p && typeof p === 'object' && !Array.isArray(p))
@@ -130,8 +131,11 @@ export function finishPhase({
   autoStartBreaks,
   autoStartFocus,
   endedAt = Date.now(),
+  sessionLength,
 }) {
   const { workTime, shortBreak: breakTime, longBreak: longBreakTime } = preset;
+  // The ended focus session is logged at the length it ran; the next phase takes the preset's.
+  const logged = sessionLength ?? workTime;
   const every = preset.sessionsUntilLongBreak || 4;
   const phase = nextPhase({
     isBreak,
@@ -192,13 +196,13 @@ export function finishPhase({
     (s) => s.type !== 'break' && Math.abs(new Date(s.date).getTime() - endedAt) < SAME_SESSION_MS
   );
   if (alreadyLogged) return next;
-  sessions.push({ date: endedIso, duration: workTime, type: 'work', task: sessionTask });
+  sessions.push({ date: endedIso, duration: logged, type: 'work', task: sessionTask });
   localStorageService.saveFocusSessions(sessions);
   localStorageService.saveOnboarding({ focusStarted: true });
   updateStreak(endedAt);
   localStorageService.saveLastSession({
     presetId: selectedPreset,
-    duration: workTime,
+    duration: logged,
     task: sessionTask,
     completedAt: endedIso,
   });
@@ -260,7 +264,7 @@ export function finishExpiredPhase(now = Date.now()) {
   // since then must not change.
   const preset = {
     ...chosen,
-    workTime: state.workTime ?? chosen.workTime,
+    workTime: state.isBreak ? (state.workTime ?? chosen.workTime) : chosen.workTime,
     shortBreak: state.breakTime ?? chosen.shortBreak,
     longBreak: state.longBreakTime ?? chosen.longBreak,
   };
@@ -275,6 +279,7 @@ export function finishExpiredPhase(now = Date.now()) {
     autoStartBreaks: Boolean(settings.autoStartBreaks),
     autoStartFocus: Boolean(settings.autoStartFocus),
     endedAt,
+    sessionLength: state.isBreak ? undefined : (state.workTime ?? chosen.workTime),
   });
   return true;
 }

@@ -83,6 +83,54 @@ describe('usePomodoro', () => {
     expect(timer.currentSessionTime).toBe(3000);
   });
 
+  it('holds a pause another Focus tab made, and logs nothing for it', () => {
+    mount();
+    act(() => timer.toggleTimer());
+    seconds(60);
+    // The other tab pauses the same session and saves it; this tab hears it as a storage event.
+    const paused = JSON.stringify({
+      timeLeft: 1440, isRunning: false, isBreak: false, pomodorosCompleted: 0,
+      workTime: 1500, breakTime: 300, longBreakTime: 900, sessionTotal: 1500, lastSaved: Date.now(),
+    });
+    act(() => window.dispatchEvent(new StorageEvent('storage', { key: 'zephyr_timer_state', newValue: paused })));
+    seconds(1500);
+    expect(timer.isRunning).toBe(false);
+    expect(timer.timeLeft).toBe(1440);
+    expect(localStorageService.getFocusSessions()).toHaveLength(0);
+  });
+
+  it.each([
+    ['picks another preset', { timeLeft: 2700, workTime: 2700, sessionTotal: 2700 }],
+    ['takes another task', { timeLeft: 1500, workTime: 1500, sessionTotal: 1500 }],
+  ])('runs on when a Focus tab that never started %s', (_, saved) => {
+    mount();
+    act(() => timer.toggleTimer());
+    seconds(60);
+    const idle = JSON.stringify({
+      ...saved, isRunning: false, isBreak: false, pomodorosCompleted: 0,
+      breakTime: 300, longBreakTime: 900, lastSaved: Date.now(),
+    });
+    act(() => window.dispatchEvent(new StorageEvent('storage', { key: 'zephyr_timer_state', newValue: idle })));
+    seconds(5);
+    expect(timer.isRunning).toBe(true);
+    expect(timer.timeLeft).toBe(1435);
+  });
+
+  it('opens on the default preset when the browser blocks site data', () => {
+    timer = undefined;
+    const blocked = () => { throw new DOMException('Access is denied for this document.', 'SecurityError'); };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mount();
+      expect(timer?.currentPreset.id).toBe('pomodoro');
+    } finally {
+      vi.restoreAllMocks();
+      quiet.mockRestore();
+    }
+  });
+
   it('does not skip a focus session that has not started', () => {
     mount();
     const length = timer.currentSessionTime;
@@ -179,6 +227,21 @@ describe('usePomodoro', () => {
     expect(timer.isRunning).toBe(true);
     expect(timer.sessionTask).toEqual({ id: 'a', title: 'Write the report' });
     expect(requestPermission).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the task by its id when the link was opened in a new tab', () => {
+    localStorageService.addTask({ id: 'a', title: 'Write the report' });
+    mount('/focus?start=1&task=a');
+
+    expect(timer.isRunning).toBe(true);
+    expect(timer.sessionTask).toEqual({ id: 'a', title: 'Write the report' });
+  });
+
+  it('starts without a task when the id in the link is gone', () => {
+    mount('/focus?start=1&task=gone');
+
+    expect(timer.isRunning).toBe(true);
+    expect(timer.sessionTask).toBeNull();
   });
 
   it('does not ask for notification permission when notifications are switched off', () => {

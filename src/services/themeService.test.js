@@ -25,6 +25,16 @@ describe('themeService', () => {
     expect(themeService.getPreference()).toBe('system');
   });
 
+  it('gives the browser bar the colour of the painted theme', () => {
+    document.head.innerHTML =
+      '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f0eeea" />' +
+      '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0a10" />';
+    themeService.setPreference('dark');
+    const colours = [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.getAttribute('content'));
+    expect(colours).toEqual(['#0b0a10', '#0b0a10']);
+    document.head.innerHTML = '';
+  });
+
   it('stores an unknown preference as system', () => {
     expect(themeService.setPreference('blue').preference).toBe('system');
     expect(localStorage.getItem('theme')).toBe('system');

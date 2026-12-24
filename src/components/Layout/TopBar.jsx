@@ -146,7 +146,8 @@ function TopBar({ onSearchClick }) {
             {showNotifications && (
               <NotificationCenter
                 id={notificationPanelId}
-                onClose={() => setShowNotifications(false)}
+                // A notification that opens its page takes the panel and the focused button with it; the bell keeps the focus.
+                onClose={() => { setShowNotifications(false); bellRef.current?.focus(); }}
               />
             )}
           </div>

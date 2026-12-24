@@ -293,3 +293,10 @@ describe('parseQuickTask on a known day', () => {
     expect(on('Call 0pm').dueDate).toBeNull();
   });
 });
+
+describe('parseQuickTask: tags in scripts with vowel signs', () => {
+  it('keeps the whole tag, marks included', () => {
+    expect(parseQuickTask('दूध लाना #काम')).toEqual({ title: 'दूध लाना', dueDate: null, priority: null, tags: ['काम'] });
+    expect(parseQuickTask('Book table #cafe\u0301')).toMatchObject({ title: 'Book table', tags: ['cafe\u0301'] });
+  });
+});

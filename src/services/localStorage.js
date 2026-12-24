@@ -150,7 +150,7 @@ const readsAsTaskRecord = (raw) => {
  * own: storage too full for the copy must not stop the save itself, or every
  * later save would fail with it.
  */
-const setAsideDamaged = (raw) => {
+export const setAsideDamaged = (raw) => {
   if (!raw || readsAsTaskRecord(raw) || localStorage.getItem(DAMAGED_TASKS_KEY) !== null) return;
   try {
     localStorage.setItem(DAMAGED_TASKS_KEY, raw);
@@ -212,10 +212,13 @@ class LocalStorageService {
         cleared: nextCleared(previous, tasks),
         lastUpdated: Date.now()
       }));
+      this.tasksRefused = false;
       emitChange(STORAGE_KEYS.TASKS);
       return true;
     } catch (error) {
       console.error('Failed to save tasks:', error);
+      // A browser that blocks site data refuses the write; that is not a full storage.
+      this.tasksRefused = error?.name === 'SecurityError';
       return false;
     }
   }

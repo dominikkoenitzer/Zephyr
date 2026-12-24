@@ -337,3 +337,24 @@ describe('notificationService switches and edges', () => {
     }
   });
 });
+
+describe('notificationService: storage that refuses the write', () => {
+  it('chimes a due task once, not on every poll, when the list cannot be saved', () => {
+    localStorageService.addTask({ title: 'Send the invoice', dueDate: dayKey(0) });
+    const real = Storage.prototype.setItem;
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+      if (key === 'zephyr_notifications') throw new DOMException('full', 'QuotaExceededError');
+      return real.call(this, key, value);
+    });
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      notificationService.checkTaskDueDates();
+      notificationService.checkTaskDueDates();
+      notificationService.checkTaskDueDates();
+      expect(notificationService.playNotificationSound).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+      quiet.mockRestore();
+    }
+  });
+});

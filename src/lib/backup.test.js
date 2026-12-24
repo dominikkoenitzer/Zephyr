@@ -190,6 +190,17 @@ describe('backupFileName', () => {
   it('is dated so two exports never collide in a downloads folder', () => {
     expect(backupFileName(new Date('2026-08-21T10:00:00Z'))).toBe('zephyr-backup-2026-08-21.json');
   });
+
+  it('uses the local calendar day', () => {
+    const tz = globalThis.process.env.TZ;
+    globalThis.process.env.TZ = 'America/New_York';
+    try {
+      expect(backupFileName(new Date(2026, 9, 20, 21, 0))).toBe('zephyr-backup-2026-10-20.json');
+      expect(backupFileName(new Date(2026, 9, 20, 0, 30))).toBe('zephyr-backup-2026-10-20.json');
+    } finally {
+      if (tz === undefined) delete globalThis.process.env.TZ; else globalThis.process.env.TZ = tz;
+    }
+  });
 });
 
 describe('deleteAllData', () => {
