@@ -11,6 +11,7 @@ import { routes } from './routes/routes';
 import '@fontsource-variable/manrope/wght.css';
 import './index.css';
 import { themeService } from './services/themeService';
+import { pathOnly } from './lib/pathOnly';
 
 // Paint the stored theme before React renders, so there is no flash of the
 // wrong scheme. This also starts following the OS while the preference is
@@ -24,6 +25,6 @@ const router = createBrowserRouter(routes);
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <RouterProvider router={router} />
-    <VercelAnalytics />
+    <VercelAnalytics beforeSend={pathOnly} />
   </React.StrictMode>
 );

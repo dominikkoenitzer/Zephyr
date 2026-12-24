@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { Clock, Target, Timer as TimerIcon } from 'lucide-react';
 import { localStorageService } from '../../services/localStorage';
 import { notificationService } from '../../services/notificationService';
@@ -106,6 +106,7 @@ function readPersistedTimer() {
  */
 export function usePomodoro() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { state: arrival } = useLocation();
   const [restored] = useState(readPersistedTimer);
   const [timeLeft, setTimeLeft] = useState(restored.timeLeft);
   const [isRunning, setIsRunning] = useState(restored.isRunning);
@@ -213,7 +214,8 @@ export function usePomodoro() {
   // Inbound intent (task -> focus, resume, auto-start). Answered during render
   // so the session name and a `start=1` countdown are already right in the
   // first paint after the navigation; handledIntent records which query string
-  // this render answered so it runs once per arrival.
+  // this render answered so it runs once per arrival. The task comes in the
+  // router's state: its title must never be part of an address.
   const intent = searchParams.toString();
   const [handledIntent, setHandledIntent] = useState(null);
   // A phase that ran out while the tab was closed is finished first, or `start=1` read an expired break as a waiting one.
@@ -221,13 +223,12 @@ export function usePomodoro() {
   if (intent !== handledIntent && !expiryPending) {
     setHandledIntent(intent);
 
-    const titleParam = searchParams.get('title');
-    const taskId = searchParams.get('taskId');
+    const task = arrival?.task;
 
-    if (titleParam) {
+    if (task?.title) {
       setSessionTask({
-        id: taskId || null,
-        title: titleParam
+        id: task.id || null,
+        title: task.title
       });
     } else if (searchParams.get('resume') === '1') {
       const last = localStorageService.getLastSession();

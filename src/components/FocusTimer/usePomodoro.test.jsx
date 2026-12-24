@@ -174,9 +174,10 @@ describe('usePomodoro', () => {
   it('asks for notification permission when a task starts a session', () => {
     const requestPermission = vi.fn(() => Promise.resolve('default'));
     vi.stubGlobal('Notification', Object.assign(function Notification() {}, { permission: 'default', requestPermission }));
-    mount('/focus?title=Write%20the%20report&start=1');
+    mount({ pathname: '/focus', search: '?start=1', state: { task: { id: 'a', title: 'Write the report' } } });
 
     expect(timer.isRunning).toBe(true);
+    expect(timer.sessionTask).toEqual({ id: 'a', title: 'Write the report' });
     expect(requestPermission).toHaveBeenCalledTimes(1);
   });
 
