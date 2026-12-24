@@ -67,7 +67,7 @@ const FullScreenMode = ({
 
       <div className="flex w-full max-w-4xl flex-col items-center justify-center space-y-8 sm:space-y-10">
         <div className="px-4 text-center">
-          <h2 className="inline-flex items-center gap-2.5 rounded-full bg-hero-foreground/10 px-4 py-1.5 text-[15px] font-semibold">
+          <h2 aria-live="polite" className="inline-flex items-center gap-2.5 rounded-full bg-hero-foreground/10 px-4 py-1.5 text-[15px] font-semibold">
             <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: preset.color }} aria-hidden="true" />
             {sessionType.text}
           </h2>
@@ -75,7 +75,7 @@ const FullScreenMode = ({
 
         <div className="w-full max-w-3xl">
           <SunDial progress={progress} isBreak={isBreak} running={isRunning}>
-            <div className="text-[4rem] font-semibold leading-none tracking-[-0.04em] tabular-nums sm:text-[6rem] md:text-[7.5rem]">
+            <div role="timer" className="text-[4rem] font-semibold leading-none tracking-[-0.04em] tabular-nums sm:text-[6rem] md:text-[7.5rem]">
               {formatTime(timeLeft)}
             </div>
           </SunDial>

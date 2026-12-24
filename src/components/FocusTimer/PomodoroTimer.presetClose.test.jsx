@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 vi.mock('../../services/notificationService', () => ({
-  notificationService: { createNotification: vi.fn(), playChime: vi.fn(), showOsNotification: vi.fn() },
+  notificationService: { createNotification: vi.fn(), playChime: vi.fn(), unlockSound: vi.fn(), showOsNotification: vi.fn() },
 }));
 
 const { default: PomodoroTimer } = await import('./PomodoroTimer');

@@ -494,22 +494,24 @@ const TaskList = () => {
           )}
         </div>
 
-        {newTask.trim() && (parsed.dueDate || parsed.priority || parsed.tags.length > 0) && (
-          <p className="animate-fade-in mt-3 flex flex-wrap items-center gap-1.5 px-3 text-[12px] font-semibold">
-            <Sparkles className="mr-1 h-3.5 w-3.5 text-primary-strong" aria-hidden="true" />
-            {[
-              parsed.dueDate && formatDate(parsed.dueDate),
-              parsed.priority && `${parsed.priority} priority`,
-              ...parsed.tags.map((t) => `#${t}`),
-            ]
-              .filter(Boolean)
-              .map((label) => (
-                <span key={label} className="rounded-full bg-card px-2.5 py-1 text-foreground shadow-(--shadow-sm)">
-                  {label}
-                </span>
-              ))}
-          </p>
-        )}
+        <div aria-live="polite">
+          {newTask.trim() && (parsed.dueDate || parsed.priority || parsed.tags.length > 0) && (
+            <p className="animate-fade-in mt-3 flex flex-wrap items-center gap-1.5 px-3 text-[12px] font-semibold">
+              <Sparkles className="mr-1 h-3.5 w-3.5 text-primary-strong" aria-hidden="true" />
+              {[
+                parsed.dueDate && formatDate(parsed.dueDate),
+                parsed.priority && `${parsed.priority} priority`,
+                ...parsed.tags.map((t) => `#${t}`),
+              ]
+                .filter(Boolean)
+                .map((label) => (
+                  <span key={label} className="rounded-full bg-card px-2.5 py-1 text-foreground shadow-(--shadow-sm)">
+                    {label}
+                  </span>
+                ))}
+            </p>
+          )}
+        </div>
       </form>
 
       {/* Filters: one segmented pill for the views, one for the tags */}

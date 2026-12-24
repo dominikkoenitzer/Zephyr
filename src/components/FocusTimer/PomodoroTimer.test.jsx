@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 vi.mock('../../services/notificationService', () => ({
-  notificationService: { createNotification: vi.fn(), playChime: vi.fn(), showOsNotification: vi.fn() },
+  notificationService: { createNotification: vi.fn(), playChime: vi.fn(), unlockSound: vi.fn(), showOsNotification: vi.fn() },
 }));
 
 const { default: PomodoroTimer } = await import('./PomodoroTimer');
@@ -94,5 +94,27 @@ describe('PomodoroTimer', () => {
 
     expect(figures()).toEqual(['0', '0', '3']);
     expect(atRisk()).toBe('Finish a session today to keep your 3-day streak.');
+  });
+});
+
+describe('the timer for a screen reader', () => {
+  beforeEach(() => { localStorage.clear(); });
+  afterEach(() => { act(() => root.unmount()); container.remove(); });
+
+  it('names the countdown a timer and says a new phase once', async () => {
+    localStorageService.saveTimerState({ timeLeft: 100, isRunning: false, isBreak: true, pomodorosCompleted: 1,
+      workTime: 1500, breakTime: 300, longBreakTime: 900, sessionTotal: 300, longBreak: false });
+    mount();
+    expect(container.querySelector('[role="timer"]').textContent).toBe('01:40');
+    const said = container.querySelector('[aria-live="polite"]');
+    expect(said.textContent).toBe('Short break');
+    const changes = [];
+    const seen = new MutationObserver((list) => changes.push(...list));
+    seen.observe(said, { childList: true, characterData: true, subtree: true });
+    act(() => container.querySelector('[aria-label="Skip session"]').click());
+    await Promise.resolve();
+    seen.disconnect();
+    expect(said.isConnected && said.textContent).toBe('Focus');
+    expect(changes).toHaveLength(1);
   });
 });

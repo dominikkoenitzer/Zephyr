@@ -144,7 +144,7 @@ const PomodoroTimer = () => {
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
-              <span className="rounded-full bg-hero-foreground/12 px-3 py-1">{sessionType.text}</span>
+              <span aria-live="polite" className="rounded-full bg-hero-foreground/12 px-3 py-1">{sessionType.text}</span>
               <span className="text-hero-foreground/65">{currentPreset.name}</span>
             </p>
             {/* What this session is for. Finishing the session offers to tick
@@ -205,7 +205,7 @@ const PomodoroTimer = () => {
         {/* The day the session is: the sun crosses the sky and sets at the end */}
         <div ref={timerContainerRef} className="mx-auto flex w-full max-w-xl flex-1 items-center py-6">
           <SunDial progress={progress} isBreak={isBreak} running={isRunning}>
-            <p className="text-[3.75rem] font-semibold leading-none tracking-[-0.04em] tabular-nums sm:text-[5.25rem]">
+            <p role="timer" className="text-[3.75rem] font-semibold leading-none tracking-[-0.04em] tabular-nums sm:text-[5.25rem]">
               {formatTime(timeLeft)}
             </p>
           </SunDial>

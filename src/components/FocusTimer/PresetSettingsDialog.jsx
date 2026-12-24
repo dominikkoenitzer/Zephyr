@@ -12,6 +12,10 @@ import { Input } from '../ui/input';
  * nothing is persisted until Save. The hex field keeps its own draft string so
  * a half-typed value ("#3b8") does not repaint the UI mid-keystroke.
  */
+const isHex = (value) => /^#[0-9a-f]{6}$/i.test(value);
+// An emptied field is not a mistake yet.
+const isWrongHex = (value) => value !== '' && !isHex(value);
+
 const PresetSettingsDialog = ({
   open,
   onOpenChange,
@@ -139,12 +143,17 @@ const PresetSettingsDialog = ({
                   onChange={(e) => {
                     const val = e.target.value.trim();
                     onColorDraftChange(val);
-                    if (/^#[0-9a-f]{6}$/i.test(val)) {
+                    if (isHex(val)) {
                       onPresetChange({ ...preset, color: val.toLowerCase() });
                     }
                   }}
+                  aria-invalid={isWrongHex(colorDraft) || undefined}
+                  aria-describedby={isWrongHex(colorDraft) ? 'preset-hex-error' : undefined}
                   className="w-full sm:max-w-[220px] font-mono uppercase"
                 />
+                <p id="preset-hex-error" aria-live="polite" className="text-[13px] font-medium text-destructive-strong empty:hidden">
+                  {isWrongHex(colorDraft) && 'Enter # and six digits.'}
+                </p>
               </div>
             </div>
           </div>
