@@ -543,6 +543,7 @@ describe('mergeSummary', () => {
     expect(mergeSummary({ added: 0, updated: 1, removed: 1, sessions: 0 })).toBe('1 task updated, 1 removed.');
     expect(mergeSummary({ added: 1, updated: 2, removed: 2, sessions: 2 })).toBe('1 new task, 2 updated, 2 removed, 2 new sessions.');
     expect(mergeSummary({ added: 0, updated: 0, removed: 0, sessions: 0 })).toBe('Nothing new in the file.');
+    expect(mergeSummary({ added: 0, updated: 0, removed: 0, sessions: 0, presets: 2 })).toBe('2 new presets.');
   });
 });
 
@@ -722,7 +723,7 @@ describe('Replace and Merge', () => {
 
   it("Merge adds and updates tasks and sessions but keeps this device's settings", () => {
     mine();
-    expect(mergeBackup(theirs)).toEqual({ added: 1, updated: 1, removed: 0, sessions: 1 });
+    expect(mergeBackup(theirs)).toEqual({ added: 1, updated: 1, removed: 0, sessions: 1, presets: 1 });
     expect(stored().tasks.map((t) => [t.id, t.title])).toEqual([['a', 'theirs'], ['b', 'b'], ['c', 'c']]);
     expect(localStorageService.getFocusSessions().map((s) => s.id)).toEqual(['s1', 's2']);
     expect(localStorage.getItem('theme')).toBe('dark');
@@ -734,7 +735,7 @@ describe('Replace and Merge', () => {
   it('Merge takes out a task the file cleared after its last change here, and counts it as removed', () => {
     mine();
     const entry = { id: 'b', completedAt: '2026-10-02T08:00:00.000Z', clearedAt: '2026-10-03T08:00:00.000Z' };
-    expect(mergeBackup(file({ zephyr_tasks: record([], [entry]) }))).toEqual({ added: 0, updated: 0, removed: 1, sessions: 0 });
+    expect(mergeBackup(file({ zephyr_tasks: record([], [entry]) }))).toEqual({ added: 0, updated: 0, removed: 1, sessions: 0, presets: 0 });
     expect(stored().tasks.map((t) => [t.id, t.title])).toEqual([['a', 'mine']]);
     expect(stored().cleared).toEqual([entry]);
   });
@@ -744,9 +745,24 @@ describe('Replace and Merge', () => {
     mergeBackup(theirs);
     const sessions = localStorage.getItem('zephyr_focus_sessions');
     const tasks = stored().tasks;
-    expect(mergeBackup(theirs)).toEqual({ added: 0, updated: 0, removed: 0, sessions: 0 });
+    expect(mergeBackup(theirs)).toEqual({ added: 0, updated: 0, removed: 0, sessions: 0, presets: 0 });
     expect(stored().tasks).toEqual(tasks);
     expect(localStorage.getItem('zephyr_focus_sessions')).toBe(sessions);
+  });
+
+  it("Merge brings the file's own presets and leaves the ones here as they are", () => {
+    const here = [{ id: 'pomodoro', workTime: 3000 }, { id: 'custom-1', name: 'Mine' }];
+    localStorage.setItem('focusTimerPresets', JSON.stringify(here));
+    const presets = JSON.stringify([{ id: 'pomodoro', workTime: 60 }, { id: 'short', workTime: 60 }, { id: 'custom-1', name: 'Theirs' }, { id: 'custom-2', name: 'New' }]);
+    expect(mergeBackup(file({ focusTimerPresets: presets })).presets).toBe(1);
+    expect(JSON.parse(localStorage.getItem('focusTimerPresets'))).toEqual([...here, { id: 'custom-2', name: 'New' }]);
+    expect(mergeBackup(file({ focusTimerPresets: presets })).presets).toBe(0);
+  });
+
+  it('Merge leaves a stored preset list that does not read alone', () => {
+    localStorage.setItem('focusTimerPresets', '[{"id":');
+    mergeBackup(file({ focusTimerPresets: '[{"id":"custom-2"}]' }));
+    expect(localStorage.getItem('focusTimerPresets')).toBe('[{"id":');
   });
 
   it('Merge keeps the later streak and the later last session', () => {

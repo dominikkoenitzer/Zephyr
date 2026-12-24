@@ -3,6 +3,7 @@
 // small envelope so a foreign JSON file can be rejected before it overwrites
 // anything.
 
+import { DEFAULT_PRESETS } from '../components/FocusTimer/presets';
 import { PRESETS_KEY } from '../services/focusTimer';
 import {
   DEVICE_KEYS, EXTRA_BACKUP_KEYS, STORAGE_KEYS, isBackupKey, isSession, localStorageService, readTaskRecord, setAsideDamaged,
@@ -197,12 +198,13 @@ export function splitFileName(name, keep = 12, most = 20) {
 const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 /** One line for the toast after a merge: what the file added, zeros left out. */
-export function mergeSummary({ added, updated, removed, sessions }) {
+export function mergeSummary({ added, updated, removed, sessions, presets }) {
   const parts = [];
   if (added) parts.push(`${count(added, 'new task')}`);
   if (updated) parts.push(added ? `${updated} updated` : `${count(updated, 'task')} updated`);
   if (removed) parts.push(added || updated ? `${removed} removed` : `${count(removed, 'task')} removed`);
   if (sessions) parts.push(count(sessions, 'new session'));
+  if (presets) parts.push(count(presets, 'new preset'));
   return parts.length ? `${parts.join(', ')}.` : 'Nothing new in the file.';
 }
 
@@ -309,12 +311,12 @@ const readJson = (raw, fallback) => {
 /**
  * Add a validated backup to what this device already has. Tasks and sessions
  * are merged (mergeTaskRecords, mergeSessions); the streak and the last
- * session keep whichever is later. Settings, presets, the theme and every
- * other key are written only where this device has none, so a merge never
- * changes a choice made here.
+ * session keep whichever is later. The file's own presets join the ones here,
+ * matched by id. Settings, the theme and every other key are written only where
+ * this device has none, so a merge never changes a choice made here.
  *
- * @returns {{ added: number, updated: number, removed: number, sessions: number }} tasks
- *   added, updated and removed, sessions added.
+ * @returns {{ added: number, updated: number, removed: number, sessions: number, presets: number }} tasks
+ *   added, updated and removed, sessions and presets added.
  */
 export function mergeBackup(backup) {
   const data = Object.fromEntries(
@@ -344,6 +346,22 @@ export function mergeBackup(backup) {
     sessions = merged.added;
   }
 
+  let presets = 0;
+  if (data[PRESETS_KEY] !== undefined) {
+    const stored = localStorage.getItem(PRESETS_KEY);
+    const mine = stored === null ? [] : readJson(stored, null);
+    const theirs = readJson(data[PRESETS_KEY], []);
+    // A stored list that does not read is left alone, as the merge cannot add to it.
+    if (Array.isArray(mine) && Array.isArray(theirs)) {
+      const taken = new Set([...DEFAULT_PRESETS, ...mine].map((p) => p?.id));
+      const fresh = theirs.filter((p) => p?.id && !taken.has(p.id));
+      presets = fresh.length;
+      // An edit to a built-in comes only where this device has no presets of its own.
+      if (stored === null) writes[PRESETS_KEY] = data[PRESETS_KEY];
+      else if (fresh.length) writes[PRESETS_KEY] = JSON.stringify([...mine, ...fresh]);
+    }
+  }
+
   const later = (key, stampOf, tieBreak = () => false) => {
     if (data[key] === undefined) return;
     const mine = readJson(localStorage.getItem(key), null);
@@ -355,13 +373,13 @@ export function mergeBackup(backup) {
   later(STORAGE_KEYS.FOCUS_STREAK, (s) => s?.lastDate, (a, b) => (Number(a?.count) || 0) > (Number(b?.count) || 0));
   later(STORAGE_KEYS.LAST_SESSION, (s) => s?.completedAt);
 
-  const merged = new Set([STORAGE_KEYS.TASKS, STORAGE_KEYS.FOCUS_SESSIONS, STORAGE_KEYS.FOCUS_STREAK, STORAGE_KEYS.LAST_SESSION]);
+  const merged = new Set([STORAGE_KEYS.TASKS, STORAGE_KEYS.FOCUS_SESSIONS, STORAGE_KEYS.FOCUS_STREAK, STORAGE_KEYS.LAST_SESSION, PRESETS_KEY]);
   Object.entries(data).forEach(([key, value]) => {
     if (!merged.has(key) && localStorage.getItem(key) === null) writes[key] = value;
   });
 
   writeAll(writes);
-  return { added, updated, removed, sessions };
+  return { added, updated, removed, sessions, presets };
 }
 
 /**
