@@ -58,4 +58,13 @@ describe('usePomodoro, Z2 and Z3', () => {
     expect(JSON.stringify(JSON.parse(localStorage.getItem('focusTimerPresets') || '[]').map((p) => p.id))).not.toMatch(/custom-/);
     expect(localStorage.getItem('selectedFocusPreset') ?? 'pomodoro').toBe(chosen ?? 'pomodoro');
   });
+
+  it('New during a waiting break keeps it a break of the new preset', () => {
+    localStorageService.saveTimerState({ timeLeft: 300, isRunning: false, isBreak: true, pomodorosCompleted: 1,
+      workTime: 1500, breakTime: 300, longBreakTime: 900, sessionTotal: 300, longBreak: false });
+    mount();
+    act(() => timer.handleCreatePreset());
+    expect([timer.isBreak, timer.timeLeft, timer.currentSessionTime]).toEqual([true, 300, 300]);
+    expect(localStorageService.getTimerState().sessionTotal).toBe(300);
+  });
 });

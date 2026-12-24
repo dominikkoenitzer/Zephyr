@@ -23,8 +23,8 @@ function Privacy() {
             <h2 className="mb-2 mt-7 text-[15px] font-semibold text-foreground first:mt-0">1. Information We Collect</h2>
             <p className="mb-4">
               Zephyr keeps what you write on your own device. Every task, focus session and setting is saved to your
-              browser&apos;s localStorage and processed there. We do not collect, transmit or store personal information
-              on a server, because there is no server behind the app.
+              browser&apos;s localStorage and processed there. None of it is sent to a server, because there is no server
+              behind the app. Page views are counted; section 4 says what that records.
             </p>
 
             <h2 className="mb-2 mt-7 text-[15px] font-semibold text-foreground first:mt-0">2. Local Data Storage</h2>
@@ -51,15 +51,17 @@ function Privacy() {
 
             <h2 className="mb-2 mt-7 text-[15px] font-semibold text-foreground first:mt-0">4. Third-Party Services</h2>
             <p className="mb-4">
-              One service is in use: Vercel Analytics, run by Vercel, Inc., which counts page views and performance
-              figures in aggregate. Your tasks, sessions and settings are never sent to it. Apart from that request,
+              One service is in use: Vercel Analytics, run by Vercel, Inc., which counts page views. For each view it
+              records the time, the page address, the page you came from, your rough location (country, region, city),
+              and your browser, system and device type. Your tasks, sessions and settings are never sent to it. Apart from that request,
               Zephyr is a self-contained Progressive Web App (PWA) running in your browser.
             </p>
 
             <h2 className="mb-2 mt-7 text-[15px] font-semibold text-foreground first:mt-0">5. Cookies and Tracking</h2>
             <p className="mb-4">
-              Zephyr sets no cookies of its own, and Vercel Analytics does not set any either. It records no identifier
-              for you and cannot follow you to other sites; what it reports is a count, not a person.
+              Zephyr sets no cookies of its own, and Vercel Analytics does not set any either. It tells
+              visitors apart by a code made from the request, which is discarded after 24 hours, and it does not follow you
+              to other sites.
             </p>
 
             <h2 className="mb-2 mt-7 text-[15px] font-semibold text-foreground first:mt-0">6. Data Deletion</h2>

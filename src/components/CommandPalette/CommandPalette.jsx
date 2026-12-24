@@ -52,7 +52,11 @@ const dueLabel = (dueDate) => {
   if (diff === 1) return 'Tomorrow';
   if (diff === -1) return 'Yesterday';
   if (diff < 0) return `${Math.abs(diff)} days overdue`;
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined,
+  });
 };
 
 /**
@@ -71,7 +75,7 @@ function CommandPalette({ open, onOpenChange, onShowShortcuts, onNewTask }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const listRef = useRef(null);
   const inputRef = useRef(null);
-  const returnFocusRef = useRef(null);
+  const [openedFrom, setOpenedFrom] = useState(null);
   // Live reads, so "Resume" and "Clear N completed" match the storage of the
   // moment the palette opens, not of the moment the page loaded.
   const [tasks] = useTasks();
@@ -173,9 +177,10 @@ function CommandPalette({ open, onOpenChange, onShowShortcuts, onNewTask }) {
         hint: '?',
         icon: Keyboard,
         keywords: ['keys', 'hotkeys', 'bindings'],
-        run: () => {
+        // The sheet hands focus back to where the palette was opened, since the palette's field is gone by then.
+        run: (back) => {
           close();
-          onShowShortcuts();
+          onShowShortcuts(back);
         },
       },
       {
@@ -254,7 +259,7 @@ function CommandPalette({ open, onOpenChange, onShowShortcuts, onNewTask }) {
       setActiveIndex(items.length - 1);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      items[selected]?.run();
+      items[selected]?.run(openedFrom);
     }
   };
 
@@ -279,7 +284,7 @@ function CommandPalette({ open, onOpenChange, onShowShortcuts, onNewTask }) {
           onOpenAutoFocus={(event) => {
             // Remember what had focus, then focus the field, never the first
             // option.
-            returnFocusRef.current = document.activeElement;
+            setOpenedFrom(document.activeElement);
             event.preventDefault();
             inputRef.current?.focus();
           }}
@@ -289,8 +294,7 @@ function CommandPalette({ open, onOpenChange, onShowShortcuts, onNewTask }) {
             // it was, if that is still on the page and a command has not
             // already put focus somewhere (New task focuses the quick add).
             // Without scrolling, as in DialogContent.
-            const el = returnFocusRef.current;
-            returnFocusRef.current = null;
+            const el = openedFrom;
             const moved = document.activeElement && document.activeElement !== document.body;
             if (moved || !el?.isConnected || el === document.body) return;
             event.preventDefault();
@@ -358,7 +362,7 @@ function CommandPalette({ open, onOpenChange, onShowShortcuts, onNewTask }) {
                         aria-selected={isActive}
                         data-active={isActive}
                         onMouseMove={() => setActiveIndex(index)}
-                        onClick={() => item.run()}
+                        onClick={() => item.run(openedFrom)}
                         className={cn(
                           'group/item flex cursor-pointer items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-medium transition-colors',
                           isActive ? 'bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:-outline-offset-2' : 'text-foreground'

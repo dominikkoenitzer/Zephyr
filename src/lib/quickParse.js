@@ -94,7 +94,7 @@ export function parseQuickTask(input) {
   let text = ` ${input} `;
 
   // 1) Tags: #tag (letters, digits, dash, underscore)
-  text = text.replace(/(^|\s)#([\p{L}\d_-]+)/gu, (_, lead, tag) => {
+  text = text.replace(/(^|\s)#([\p{L}\p{M}\d_-]+)/gu, (_, lead, tag) => {
     const clean = tag.toLowerCase();
     if (!result.tags.includes(clean)) result.tags.push(clean);
     return lead;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { Clock, Target, Timer as TimerIcon } from 'lucide-react';
-import { localStorageService } from '../../services/localStorage';
+import { localStorageService, STORAGE_KEYS } from '../../services/localStorage';
 import { notificationService } from '../../services/notificationService';
 import { DEFAULT_PRESETS, THEME_COLOR_OPTIONS, toHexColor } from './presets';
 import { ROUTE_META } from '../../routes/meta';
@@ -42,9 +42,21 @@ const lengthOf = (preset, isBreak, long) =>
  * which made the preset-change effect below reset the clock it had just
  * restored.
  */
+// Two tabs running one session show the same clock, give or take this many seconds.
+const PAUSE_SPREAD = 5;
+
+// A browser that blocks site data throws on the read; the page then starts on the default preset.
+const readSelectedPreset = () => {
+  try {
+    return localStorage.getItem(SELECTED_PRESET_KEY) || 'pomodoro';
+  } catch {
+    return 'pomodoro';
+  }
+};
+
 function readPersistedTimer() {
   const presets = readPresets();
-  const selectedPreset = localStorage.getItem(SELECTED_PRESET_KEY) || 'pomodoro';
+  const selectedPreset = readSelectedPreset();
   const preset = presets.find((p) => p.id === selectedPreset) || presets[0];
   const base = {
     presets,
@@ -165,7 +177,8 @@ export function usePomodoro() {
       completed: sessionsCompleted,
       // A finished focus session is logged at the length it started with; the
       // next phase takes the preset as it is now.
-      preset: isBreak ? currentPreset : { ...currentPreset, workTime: phaseTotal },
+      preset: currentPreset,
+      sessionLength: isBreak ? undefined : phaseTotal,
       selectedPreset,
       sessionTask,
       autoStartBreaks,
@@ -215,7 +228,8 @@ export function usePomodoro() {
   // so the session name and a `start=1` countdown are already right in the
   // first paint after the navigation; handledIntent records which query string
   // this render answered so it runs once per arrival. The task comes in the
-  // router's state: its title must never be part of an address.
+  // router's state, or by its id where a link can be opened in a new tab: its
+  // title must never be part of an address.
   const intent = searchParams.toString();
   const [handledIntent, setHandledIntent] = useState(null);
   // A phase that ran out while the tab was closed is finished first, or `start=1` read an expired break as a waiting one.
@@ -223,7 +237,8 @@ export function usePomodoro() {
   if (intent !== handledIntent && !expiryPending) {
     setHandledIntent(intent);
 
-    const task = arrival?.task;
+    const linked = searchParams.get('task');
+    const task = arrival?.task ?? (linked && localStorageService.getTasks().find((t) => t.id === linked));
 
     if (task?.title) {
       setSessionTask({
@@ -278,6 +293,7 @@ export function usePomodoro() {
     handleCompleteRef.current = handleComplete;
   }, [handleComplete]);
 
+  const endAtRef = useRef(0);
   useEffect(() => {
     if (!isRunning) return undefined;
 
@@ -285,6 +301,7 @@ export function usePomodoro() {
     // setInterval in background tabs, so remaining time is computed from
     // Date.now() on every tick instead of counted down, so there is no drift.
     const endAt = Date.now() + timeLeftRef.current * 1000;
+    endAtRef.current = endAt;
     let completed = false;
     const tick = () => {
       if (completed) return;
@@ -307,6 +324,30 @@ export function usePomodoro() {
       window.removeEventListener('zephyr:tick', tick);
     };
   }, [isRunning, phaseCount]);
+
+  // A pause of this same phase in another Focus tab holds here too, or this tab finished and logged the session the user paused.
+  useEffect(() => {
+    if (!isRunning) return undefined;
+    const onStorage = (event) => {
+      if (event.key !== STORAGE_KEYS.TIMER_STATE || !event.newValue) return;
+      let saved = null;
+      try {
+        saved = JSON.parse(event.newValue);
+      } catch {
+        return;
+      }
+      if (!saved || saved.isRunning !== false || Boolean(saved.isBreak) !== isBreak) return;
+      if ((saved.pomodorosCompleted || 0) !== sessionsCompleted) return;
+      // A tab that was not running this session saves too, when its preset or task changes: its clock stands elsewhere.
+      const left = Number(saved.timeLeft);
+      const here = (endAtRef.current - Date.now()) / 1000;
+      if (saved.sessionTotal !== phaseTotal || !(left > 0) || Math.abs(left - here) > PAUSE_SPREAD) return;
+      setIsRunning(false);
+      setTimeLeft(left);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [isRunning, isBreak, sessionsCompleted, phaseTotal]);
 
   // Show the countdown in the browser tab while a session is running, so
   // the timer stays visible when you switch tabs to do the actual work.
@@ -522,7 +563,7 @@ export function usePomodoro() {
     if (!isRunning && timeLeft === currentSessionTime) {
       setSelectedPreset(newPreset.id);
       localStorage.setItem(SELECTED_PRESET_KEY, newPreset.id);
-      startPhaseAt(newPreset.workTime);
+      startPhaseAt(lengthOf(newPreset, isBreak, longBreak));
     }
     createdPresetRef.current = { id: newPreset.id, previous: selectedPreset };
     setEditingPreset(newPreset);

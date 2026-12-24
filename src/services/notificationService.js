@@ -39,6 +39,8 @@ class NotificationService {
     // built a new one per chime and never closed it, so the seventh
     // notification threw and every chime after it was silent.
     this.audioContext = null;
+    // Keys whose record storage refused, so a full storage does not chime them again on every poll.
+    this.unsaved = new Set();
   }
 
   /**
@@ -154,7 +156,7 @@ class NotificationService {
     // once per poll. The old guard compared type and title inside a 60s window,
     // which the 60s polling interval stepped straight over, and which also
     // collapsed two different tasks due on the same day into one alert.
-    if (dedupeKey && notifications.some((n) => n.dedupeKey === dedupeKey)) return null;
+    if (dedupeKey && (this.unsaved.has(dedupeKey) || notifications.some((n) => n.dedupeKey === dedupeKey))) return null;
 
     if (!dedupeKey) {
       const isDuplicate = notifications.some(
@@ -169,7 +171,7 @@ class NotificationService {
     }
 
     notifications.unshift(notification);
-    this.saveNotifications(notifications);
+    if (!this.saveNotifications(notifications) && dedupeKey) this.unsaved.add(dedupeKey);
 
     // Play sound if enabled
     if (settings.soundEnabled) {

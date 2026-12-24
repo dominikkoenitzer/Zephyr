@@ -622,7 +622,8 @@ const TaskList = () => {
                     <button
                       type="button"
                       disabled={g.count === 0}
-                      onClick={() => chooseView(GROUP_VIEW[g.id])}
+                      // The row counts every open task, so it clears the tag the way a dashboard card does.
+                      onClick={() => { chooseView(GROUP_VIEW[g.id]); chooseTag(''); }}
                       className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-1.5 text-left text-[14px] transition-colors hover:bg-accent/70 disabled:pointer-events-none disabled:opacity-45"
                     >
                       <span className={cn('flex-1 font-medium', g.id === 'overdue' && g.count ? 'text-destructive-strong' : 'text-foreground')}>
@@ -824,7 +825,8 @@ const TaskList = () => {
                     className="text-muted-foreground hover:text-foreground"
                     onClick={() =>
                       navigate('/focus?start=1', {
-                        state: { task: { id: editingTask.id, title: editingTask.title } },
+                        // The saved title, as the row's Focus button uses: the draft is not saved by leaving.
+                        state: { task: { id: editingTask.id, title: tasks.find((t) => t.id === editingTask.id)?.title ?? editingTask.title } },
                       })
                     }
                   >

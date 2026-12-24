@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LazyMotion, domMax, MotionConfig, m } from 'motion/react';
 import { toast } from 'sonner';
@@ -55,7 +55,11 @@ function AppLayout() {
     setShortcutsOpen(false);
     setPaletteOpen(true);
   }, []);
-  const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
+  const shortcutsBackRef = useRef(null);
+  const openShortcuts = useCallback((back) => {
+    shortcutsBackRef.current = back instanceof HTMLElement ? back : null;
+    setShortcutsOpen(true);
+  }, []);
 
   // Page-level intents travel as query params, and the page answers them during
   // its own render, then strips the param.
@@ -126,7 +130,7 @@ function AppLayout() {
             onShowShortcuts={openShortcuts}
             onNewTask={newTask}
           />
-          <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+          <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} returnFocusRef={shortcutsBackRef} />
           <Toaster />
         </div>
         </PipProvider>

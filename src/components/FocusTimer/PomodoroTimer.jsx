@@ -128,6 +128,7 @@ const PomodoroTimer = () => {
         formatTime={formatTime}
         preset={currentPreset}
         isBreak={isBreak}
+        skipDisabled={!isBreak && timeLeft === currentSessionTime}
       />
     );
   }

@@ -5,7 +5,7 @@
 
 import { PRESETS_KEY } from '../services/focusTimer';
 import {
-  DEVICE_KEYS, EXTRA_BACKUP_KEYS, STORAGE_KEYS, isBackupKey, isSession, localStorageService, readTaskRecord,
+  DEVICE_KEYS, EXTRA_BACKUP_KEYS, STORAGE_KEYS, isBackupKey, isSession, localStorageService, readTaskRecord, setAsideDamaged,
 } from '../services/localStorage';
 import { NOTIFICATIONS_KEY, isNotificationList, notificationService } from '../services/notificationService';
 
@@ -42,8 +42,10 @@ export function collectBackupData() {
   return data;
 }
 
+const pad = (n) => String(n).padStart(2, '0');
+// The day on this device's calendar, the one "Last backup" counts in.
 export const backupFileName = (date = new Date()) =>
-  `zephyr-backup-${date.toISOString().slice(0, 10)}.json`;
+  `zephyr-backup-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.json`;
 
 /**
  * Hand the browser a backup file to save.
@@ -325,10 +327,10 @@ export function mergeBackup(backup) {
   let sessions = 0;
 
   if (data[STORAGE_KEYS.TASKS] !== undefined) {
-    const merged = mergeTaskRecords(
-      readTaskRecord(localStorage.getItem(STORAGE_KEYS.TASKS)),
-      readTaskRecord(data[STORAGE_KEYS.TASKS])
-    );
+    const raw = localStorage.getItem(STORAGE_KEYS.TASKS);
+    // A stored list that does not read is kept aside, as every task save does, before the merge writes over it.
+    setAsideDamaged(raw);
+    const merged = mergeTaskRecords(readTaskRecord(raw), readTaskRecord(data[STORAGE_KEYS.TASKS]));
     writes[STORAGE_KEYS.TASKS] = JSON.stringify({ tasks: merged.tasks, cleared: merged.cleared, lastUpdated: Date.now() });
     added += merged.added;
     updated += merged.updated;

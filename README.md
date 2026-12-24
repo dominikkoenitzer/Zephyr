@@ -7,7 +7,7 @@
 ### Flow Through Focus
 
 A free, **local-first** productivity app: a to-do list and a Pomodoro focus timer.
-No login, no signup, no backend. Your data never leaves your browser.
+No login, no signup, no backend. Your tasks and sessions never leave your browser.
 
 [![CI](https://github.com/dominikkoenitzer/Zephyr/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dominikkoenitzer/Zephyr/actions/workflows/ci.yml)
 [![Live](https://img.shields.io/badge/live-zephyr-izanagi.vercel.app-d4531f?logo=vercel&logoColor=white)](https://zephyr-izanagi.vercel.app)
@@ -47,7 +47,7 @@ No login, no signup, no backend. Your data never leaves your browser.
 
 Most productivity apps want an account, a subscription, and a copy of your data on their servers. Zephyr wants none of that.
 
-- **Local-first.** Every task and focus session lives in your browser's `localStorage`. Nothing is ever uploaded.
+- **Local-first.** Every task and focus session lives in your browser's `localStorage`. No task or session is ever uploaded.
 - **No login.** Open the app and start. There is no sign-up flow because there is no server.
 - **Works offline.** Zephyr is an installable Progressive Web App. Install it and it keeps working without a connection, and when a new version ships it asks before reloading instead of swapping itself out mid-session.
 - **Fast and distraction-free.** A dashboard, a list and a timer, a keyboard-first interface, and light, dark or system themes.
@@ -189,7 +189,8 @@ Writes to tasks, sessions and settings broadcast a `zephyr:change` event. Reacti
 
 Zephyr is built around a simple promise: **your data is yours and stays on your device.**
 
-- All content is stored in your browser's `localStorage`. There is no server, no account, and no telemetry of your content.
+- All content is stored in your browser's `localStorage`. There is no server and no account, and what you write is never sent anywhere.
+- The hosted site counts page views with Vercel Analytics. For each view it records the time, the page address, the page you came from, your rough location (country, region, city), and your browser, system and device type. It sets no cookies.
 - Because data is local there is no automatic cloud backup, but you can **export a full backup file** and import it on any device from **Settings → Data**, replacing what is there or merging with it. Clearing your browser data (or using **Delete all data** in Settings) removes everything permanently.
 
 ## Deployment & CI/CD

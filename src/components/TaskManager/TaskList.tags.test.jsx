@@ -94,4 +94,18 @@ describe('TaskList tag filter from a row', () => {
     expect(shownIds()).toEqual(['a', 'b']);
     expect(tagChip('work').getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('shows the tasks a summary row counts while a tag filter is on', () => {
+    localStorageService.saveTasks([
+      task('o', 'Pay rent', [], { dueDate: '2026-12-01' }),
+      task('h', 'Water the plants', ['home']),
+    ]);
+    openList();
+    act(() => tagChip('home').click());
+    const overdue = [...container.querySelectorAll('section[aria-labelledby="summary-title"] button')]
+      .find((b) => b.textContent.startsWith('Overdue'));
+    expect(overdue.disabled).toBe(false);
+    act(() => overdue.click());
+    expect(shownIds()).toEqual(['o']);
+  });
 });

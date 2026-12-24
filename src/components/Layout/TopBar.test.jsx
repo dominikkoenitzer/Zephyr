@@ -61,6 +61,21 @@ describe('TopBar notification panel', () => {
     expect(bell().getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(bell());
   });
+
+  it('puts focus back on the bell when a notification closes the panel', () => {
+    localStorage.setItem('zephyr_notifications', JSON.stringify([{
+      id: 'n1', type: 'task', title: 'Task due today', message: 'Send the invoice is due today',
+      action: { type: 'navigate', path: '/tasks' }, metadata: {}, dedupeKey: 'task:1:due-today:x',
+      read: false, createdAt: new Date().toISOString(),
+    }]));
+    act(() => bell().click());
+    const title = [...container.querySelectorAll('[data-notification-panel] button')]
+      .find((b) => b.textContent.includes('Task due today'));
+    act(() => title.focus());
+    act(() => title.click());
+    expect(bell().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(bell());
+  });
 });
 
 // Under 260 px the header row folds, so its last button stays on a page that clips sideways overflow.

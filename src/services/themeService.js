@@ -50,6 +50,8 @@ class ThemeService {
     root.classList.remove('dark', 'light');
     root.classList.add(colorMode === 'dark' ? 'dark' : 'light');
     root.style.colorScheme = colorMode === 'dark' ? 'dark' : 'light';
+    // The browser bar takes the painted theme's colour, not only the one the system scheme picks.
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', colorMode === 'dark' ? '#0b0a10' : '#f0eeea'));
     // Legacy themes from an older version of the app, stripped on sight.
     root.removeAttribute('data-garden-theme');
     try {
