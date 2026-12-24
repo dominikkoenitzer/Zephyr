@@ -137,23 +137,25 @@ const PresetSettingsDialog = ({
 
               <div className="space-y-2">
                 <label htmlFor="preset-hex" className="text-sm font-medium text-foreground">Hex value</label>
-                <Input
-                  id="preset-hex"
-                  value={colorDraft}
-                  onChange={(e) => {
-                    const val = e.target.value.trim();
-                    onColorDraftChange(val);
-                    if (isHex(val)) {
-                      onPresetChange({ ...preset, color: val.toLowerCase() });
-                    }
-                  }}
-                  aria-invalid={isWrongHex(colorDraft) || undefined}
-                  aria-describedby={isWrongHex(colorDraft) ? 'preset-hex-error' : undefined}
-                  className="w-full sm:max-w-[220px] font-mono uppercase"
-                />
-                <p id="preset-hex-error" aria-live="polite" className="text-[13px] font-medium text-destructive-strong empty:hidden">
-                  {isWrongHex(colorDraft) && 'Enter # and six digits.'}
-                </p>
+                <div>
+                  <Input
+                    id="preset-hex"
+                    value={colorDraft}
+                    onChange={(e) => {
+                      const val = e.target.value.trim();
+                      onColorDraftChange(val);
+                      if (isHex(val)) {
+                        onPresetChange({ ...preset, color: val.toLowerCase() });
+                      }
+                    }}
+                    aria-invalid={isWrongHex(colorDraft) || undefined}
+                    aria-describedby={isWrongHex(colorDraft) ? 'preset-hex-error' : undefined}
+                    className="w-full sm:max-w-[220px] font-mono uppercase"
+                  />
+                  <p id="preset-hex-error" aria-live="polite" className="text-[13px] font-medium text-destructive-strong not-empty:mt-2">
+                    {isWrongHex(colorDraft) && 'Enter # and six characters from 0 to 9 and A to F.'}
+                  </p>
+                </div>
               </div>
             </div>
           </div>

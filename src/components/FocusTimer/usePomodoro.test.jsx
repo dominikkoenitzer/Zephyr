@@ -8,7 +8,7 @@ vi.mock('../../services/notificationService', async (importOriginal) => {
   const { notificationService: real } = await importOriginal();
   return {
     notificationService: {
-      allows: real.allows.bind(real), createNotification: vi.fn(), playChime: vi.fn(), showOsNotification: vi.fn(),
+      allows: real.allows.bind(real), createNotification: vi.fn(), playChime: vi.fn(), unlockSound: vi.fn(), showOsNotification: vi.fn(),
     },
   };
 });

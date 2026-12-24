@@ -6,9 +6,9 @@
 import { toast } from 'sonner';
 import { localStorageService } from '../services/localStorage';
 
-/** Says that a write did not go through, wherever a task was not saved. */
+/** Says that a write did not go through, wherever something was not saved. */
 export function warnStorageFull() {
-  if (localStorageService.tasksRefused) {
+  if (localStorageService.writeRefused) {
     toast.error('This browser is not letting Zephyr save. Allow site data and try again.');
     return;
   }

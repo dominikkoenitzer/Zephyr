@@ -37,6 +37,16 @@ describe('the error screen', () => {
     );
     expect(container.querySelector('pre')).toBeNull();
   });
+
+  it('promises nothing in a browser that blocks site data', () => {
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('No.', 'SecurityError'); });
+    act(() => root.render(<ErrorFallback />));
+    read.mockRestore();
+
+    expect(container.querySelector('p')?.textContent).toBe(
+      'This browser is not letting Zephyr keep anything. Allow site data for this site, then reload the page.',
+    );
+  });
 });
 
 // A first visit with the network cut lands here, and the screen reloads itself once the network is back.

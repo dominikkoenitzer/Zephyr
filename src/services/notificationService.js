@@ -205,6 +205,19 @@ class NotificationService {
     }
   }
 
+  /** Opens the sound on the click that starts a session: Safari keeps a sound first made outside a click silent. */
+  unlockSound() {
+    if (!this.allows('timer') || !this.getSettings().soundEnabled) return;
+    try {
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) return;
+      if (!this.audioContext) this.audioContext = new Ctor();
+      if (this.audioContext.state === 'suspended') this.audioContext.resume().catch(() => {});
+    } catch (error) {
+      console.error('Failed to open the sound:', error);
+    }
+  }
+
   /**
    * Play notification sound
    */

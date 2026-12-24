@@ -11,6 +11,7 @@ import ShortcutsDialog from '../components/Shortcuts/ShortcutsDialog';
 import { Toaster } from '../components/ui/toast';
 import { themeService } from '../services/themeService';
 import { notificationService } from '../services/notificationService';
+import { localStorageService } from '../services/localStorage';
 import { requestPersistentStorage } from '../lib/backup';
 import { useAppShortcuts } from '../hooks/useAppShortcuts';
 import { usePwaUpdate } from '../hooks/usePwaUpdate';
@@ -43,6 +44,15 @@ function AppLayout() {
 
     // Everything lives in this browser; ask it not to clear that (lib/backup).
     requestPersistentStorage();
+
+    // Said once a visit, up front: every page works, and none of it is kept.
+    if (localStorageService.isBlocked()) {
+      toast.error('Nothing will be kept', {
+        id: 'storage-blocked',
+        description: 'This browser is not letting Zephyr save. Allow site data for this site, then reload the page.',
+        duration: 12000,
+      });
+    }
 
     return () => {
       notificationService.stopChecking();

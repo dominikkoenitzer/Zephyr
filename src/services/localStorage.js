@@ -201,6 +201,29 @@ class LocalStorageService {
     }
   }
 
+  /** True when the browser blocks site data, so nothing here can be read or kept. */
+  isBlocked() {
+    try {
+      localStorage.getItem(STORAGE_KEYS.TASKS);
+      return false;
+    } catch {
+      return true;
+    }
+  }
+
+  /** Writes a value under a key that has no save of its own. False if it was not kept. */
+  saveValue(key, value) {
+    try {
+      localStorage.setItem(key, value);
+      this.writeRefused = false;
+      return true;
+    } catch (error) {
+      console.error(`Failed to save ${key}:`, error);
+      this.writeRefused = error?.name === 'SecurityError';
+      return false;
+    }
+  }
+
   // Tasks management
   saveTasks(tasks) {
     try {
@@ -212,13 +235,13 @@ class LocalStorageService {
         cleared: nextCleared(previous, tasks),
         lastUpdated: Date.now()
       }));
-      this.tasksRefused = false;
+      this.writeRefused = false;
       emitChange(STORAGE_KEYS.TASKS);
       return true;
     } catch (error) {
       console.error('Failed to save tasks:', error);
       // A browser that blocks site data refuses the write; that is not a full storage.
-      this.tasksRefused = error?.name === 'SecurityError';
+      this.writeRefused = error?.name === 'SecurityError';
       return false;
     }
   }
@@ -330,10 +353,12 @@ class LocalStorageService {
   saveFocusSessions(sessions) {
     try {
       localStorage.setItem(STORAGE_KEYS.FOCUS_SESSIONS, JSON.stringify(sessions));
+      this.writeRefused = false;
       emitChange(STORAGE_KEYS.FOCUS_SESSIONS);
       return true;
     } catch (error) {
       console.error('Failed to save focus sessions:', error);
+      this.writeRefused = error?.name === 'SecurityError';
       return false;
     }
   }

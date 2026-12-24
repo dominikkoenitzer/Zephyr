@@ -85,7 +85,7 @@ describe('PresetSettingsDialog copy', () => {
     const field = document.getElementById('preset-hex');
     show('#12345');
     expect(field.getAttribute('aria-invalid')).toBe('true');
-    expect(document.getElementById(field.getAttribute('aria-describedby')).textContent).toBe('Enter # and six digits.');
+    expect(document.getElementById(field.getAttribute('aria-describedby')).textContent).toBe('Enter # and six characters from 0 to 9 and A to F.');
     show('#12345a');
     expect(field.hasAttribute('aria-invalid')).toBe(false);
     expect(document.getElementById('preset-hex-error').textContent).toBe('');
