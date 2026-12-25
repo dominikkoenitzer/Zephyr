@@ -4,7 +4,7 @@
 
 Zephyr is an installable Progressive Web App (PWA) that works offline. It is built for fast, distraction-free personal productivity, and privacy is a design goal rather than a feature. Open source.
 
-Last updated: 2026-09-30
+Last updated: 2026-12-25
 
 ## Features
 
