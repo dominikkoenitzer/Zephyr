@@ -9,7 +9,7 @@ import { ROUTE_META } from '../../routes/meta';
 import { formatTime } from '../../lib/time';
 import { longBreakDue as isLongBreakDue, nextStamp, stampOf } from '../../lib/timer';
 import { useStoreValue } from '../../hooks/useStore';
-import { finishPhase, readPresets, savePresets, SELECTED_PRESET_KEY } from '../../services/focusTimer';
+import { finishPhase, PRESETS_KEY, readPresets, savePresets, SELECTED_PRESET_KEY } from '../../services/focusTimer';
 import { warnStorageFull } from '../../lib/taskActions';
 
 // Re-exported so the Focus page keeps importing it from here.
@@ -384,10 +384,28 @@ export function usePomodoro() {
     };
   }, [isRunning, phaseCount]);
 
+  // The list follows another tab. A chosen preset that is gone gives way to the first one, for a timer at rest at once.
+  const followPresets = () => {
+    const stored = readPresets();
+    setPresets(stored);
+    if (stored.some((p) => p.id === selectedPreset)) return;
+    setSelectedPreset(stored[0].id);
+    if (!isRunning && timeLeft === phaseTotal) {
+      const length = lengthOf(stored[0], isBreak, longBreak);
+      setTimeLeft(length);
+      setPhaseTotal(length);
+    }
+  };
+  const followPresetsRef = useRef(followPresets);
+  useEffect(() => {
+    followPresetsRef.current = followPresets;
+  });
+
   // What another page does to the timer shows here at once, or as soon as this tab is looked at again.
   useEffect(() => {
     const onStorage = (event) => {
       if (event.key === STORAGE_KEYS.TIMER_STATE) followNewerRef.current();
+      if (event.key === PRESETS_KEY) followPresetsRef.current();
     };
     const onVisible = () => {
       if (document.visibilityState === 'visible') followNewerRef.current();
@@ -630,10 +648,13 @@ export function usePomodoro() {
     if (!editingPreset || !newPresetName.trim()) return;
     
     const updatedPreset = { ...editingPreset, name: newPresetName.trim() };
-    const updatedPresets = presets.map(p => 
-      p.id === editingPreset.id ? updatedPreset : p
-    );
-    
+    // Read anew by every change to the list: another tab or an import may have added to it since.
+    const stored = readPresets();
+    // One deleted elsewhere while it was edited here is kept, with what was typed.
+    const updatedPresets = stored.some((p) => p.id === editingPreset.id)
+      ? stored.map((p) => (p.id === editingPreset.id ? updatedPreset : p))
+      : [...stored, updatedPreset];
+
     // Not saved: the dialog stays open with the edit in it.
     if (!savePresets(updatedPresets)) {
       warnStorageFull();
@@ -671,7 +692,7 @@ export function usePomodoro() {
       sessionsUntilLongBreak: 4
     };
     
-    const updatedPresets = [...presets, newPreset];
+    const updatedPresets = [...readPresets(), newPreset];
     if (!savePresets(updatedPresets)) {
       warnStorageFull();
       return;
@@ -694,7 +715,7 @@ export function usePomodoro() {
   const handleDeletePreset = (presetId) => {
     if (DEFAULT_PRESETS.find(p => p.id === presetId)) return;
 
-    const updatedPresets = presets.filter(p => p.id !== presetId);
+    const updatedPresets = readPresets().filter(p => p.id !== presetId);
     if (!savePresets(updatedPresets)) {
       warnStorageFull();
       return;
@@ -721,7 +742,7 @@ export function usePomodoro() {
     if (created && created.id === editingPreset?.id) {
       // A preset made by New and never saved goes again, and the choice
       // before it comes back.
-      const updatedPresets = presets.filter((p) => p.id !== created.id);
+      const updatedPresets = readPresets().filter((p) => p.id !== created.id);
       if (!savePresets(updatedPresets)) warnStorageFull();
       const at = standing();
       if (at.selectedPreset === created.id) {
