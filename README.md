@@ -58,12 +58,12 @@ Most productivity apps want an account, a subscription, and a copy of your data 
 | Feature | What it does |
 |---|---|
 | **Tasks** | Due dates, priorities and `#tags`. [Natural-language quick add](#natural-language-quick-add) understands plain English as you type. Filter by due window or tag, and the list groups itself into Overdue / Today / Tomorrow / This week / Later. |
-| **Focus Timer** | A Pomodoro timer drawn as a sunset: the sun crosses the sky and sets as the session ends, a moon on breaks. Four built-in [presets](#focus-presets) plus your own, session tracking, and a day streak that tells you when it is about to lapse. Breaks and the next session can start by themselves, and a session that ends while you are on another page is still logged and chimed. A mini timer floats on top of your other windows, in browsers that support Document Picture-in-Picture. |
+| **Focus Timer** | A Pomodoro timer drawn as a sunset: the sun crosses the sky and sets as the session ends, a moon on breaks. Four built-in [presets](#focus-presets) plus your own, session tracking, and a day streak that tells you when it is about to lapse. Breaks and the next session can start by themselves, and a session that ends while you are on another page is still logged and chimed. Every open tab shows the same timer. A mini timer floats on top of your other windows, in browsers that support Document Picture-in-Picture. |
 | **Dashboard** | The day and the week at a glance: open and overdue tasks, focus time, what's up next and due soon, recent sessions and how much of the list is done. A first visit shows only what can be acted on. |
 | **Command palette** | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>K</kbd> from anywhere, a phone included, searches your tasks and runs any command: new task, start a session, switch theme, export a backup. |
 | **Keyboard-first** | [Single-key shortcuts](#command-palette--keyboard) for everything you do often, and <kbd>?</kbd> prints the map. |
 | **Undo** | Deleting a task or clearing completed ones offers an Undo that restores them in place. |
-| **Notifications** | Optional in-app reminders for upcoming due dates, plus a chime when a focus session ends. All toggleable. |
+| **Notifications** | Optional in-app reminders for upcoming due dates, plus a chime when a focus session ends and a system notification where the browser allows one. All toggleable. |
 | **Light, dark, or system** | Pick a scheme or follow the OS. It changes live when your system does, and every open tab follows. |
 | **Backup and restore** | Export everything to one JSON file and import it on any device. Import asks first: Replace puts the file in place of what is there, Merge adds the file to it, your own presets included, keeps the newer copy of each task and leaves this device's settings alone. Settings shows how much storage Zephyr is using and when you last exported, and Zephyr asks the browser to keep its storage. |
 
@@ -191,7 +191,7 @@ Zephyr is built around a simple promise: **your data is yours and stays on your 
 
 - All content is stored in your browser's `localStorage`. There is no server and no account, and what you write is never sent anywhere.
 - The hosted site counts page views with Vercel Analytics. For each view it records the time, the page address, the page you came from, your rough location (country, region, city), and your browser, system and device type. It sets no cookies.
-- Because data is local there is no automatic cloud backup, but you can **export a full backup file** and import it on any device from **Settings → Data**, replacing what is there or merging with it. Clearing your browser data (or using **Delete all data** in Settings) removes everything permanently.
+- Because data is local there is no automatic cloud backup, but you can **export a full backup file** and import it on any device from **Settings → Data**, replacing what is there or merging with it. Clearing your browser data (or using **Delete all data** in Settings) removes everything permanently, and Safari can clear it by itself after about a week without a visit.
 
 ## Deployment & CI/CD
 
