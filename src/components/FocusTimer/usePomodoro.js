@@ -434,7 +434,7 @@ export function usePomodoro() {
       } catch {
         return;
       }
-      if (!saved || stampOf(saved) || saved.isRunning !== false || Boolean(saved.isBreak) !== isBreak) return;
+      if (!saved || 'actedAt' in saved || saved.isRunning !== false || Boolean(saved.isBreak) !== isBreak) return;
       if ((saved.pomodorosCompleted || 0) !== sessionsCompleted) return;
       // A tab that was not running this session saves too, when its preset or task changes: its clock stands elsewhere.
       const left = Number(saved.timeLeft);
@@ -654,13 +654,13 @@ export function usePomodoro() {
   };
 
   const switchPreset = (at, presetId) => {
+    const preset = readPresets().find((p) => p.id === presetId);
+    // Deleted elsewhere since it was shown: there is nothing to change to, and the session goes on.
+    if (!preset) return;
     stampAct(at);
     selectPreset(presetId);
     setIsRunning(false);
-    const preset = at.presets.find((p) => p.id === presetId);
-    if (preset) {
-      startPhaseAt(lengthOf(preset, at.isBreak, at.longBreak));
-    }
+    startPhaseAt(lengthOf(preset, at.isBreak, at.longBreak));
   };
 
   const handleSavePreset = () => {

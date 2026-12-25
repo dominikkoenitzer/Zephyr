@@ -205,6 +205,14 @@ describe('one timer in two tabs', () => {
     expect([a.timer.isRunning, b.timer.isRunning]).toEqual([false, false]);
   });
 
+  it('the first save of a tab just opened does not undo a Start', () => {
+    const a = openTab();
+    const unacted = JSON.stringify(stored());
+    act(() => a.timer.toggleTimer());
+    act(() => window.dispatchEvent(new StorageEvent('storage', { key: 'zephyr_timer_state', newValue: unacted })));
+    expect(a.timer.isRunning).toBe(true);
+  });
+
   it('runs on when everything stored is deleted elsewhere', () => {
     const a = openTab();
     press(() => a.timer.toggleTimer());
@@ -303,6 +311,18 @@ describe('another preset during a focus session', () => {
     press(() => a.timer.skipSession());
     press(() => a.timer.handlePresetChange('pomodoro'));
     expect([a.timer.askedPreset, a.timer.isBreak, a.timer.timeLeft]).toEqual([null, true, 300]);
+  });
+
+  it('leaves the session alone when the preset asked about was deleted elsewhere', () => {
+    localStorage.setItem('focusTimerPresets', JSON.stringify([{ id: 'thesis', name: 'Thesis', color: '#123456', workTime: 3000, shortBreak: 300, longBreak: 900, sessionsUntilLongBreak: 4 }]));
+    const a = openTab();
+    press(() => a.timer.toggleTimer());
+    seconds(600);
+    press(() => a.timer.handlePresetChange('thesis'));
+    press(() => localStorage.setItem('focusTimerPresets', '[]'));
+    press(() => a.timer.confirmPresetChange());
+    expect([a.timer.askedPreset, a.timer.isRunning, a.timer.timeLeft, a.timer.selectedPreset]).toEqual([null, true, 900, 'pomodoro']);
+    expect(localStorage.getItem('selectedFocusPreset')).not.toBe('thesis');
   });
 
   it('goes away when the session is reset in another tab, and never ends the next one', () => {
