@@ -23,6 +23,7 @@ import PageHeader from '../components/Layout/PageHeader';
 import PageContainer from '../components/Layout/PageContainer';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { ROUTE_META } from '../routes/meta';
+import { warnStorageFull } from '../lib/taskActions';
 
 const THEME_OPTIONS = [
   { value: 'light', label: 'Light', icon: Sun },
@@ -90,9 +91,14 @@ function Settings() {
   const [settings] = useSettings();
   const [lastBackup] = useStoreValue(readLastBackup);
 
+  // A browser that blocks site data was told so once, on arrival.
+  const warnUnlessSaved = (saved) => {
+    if (!saved && !localStorageService.isBlocked()) warnStorageFull();
+  };
+
   // The timer reads these when a phase runs out (lib/timer nextPhase).
   const handleSettingsChange = (updates) => {
-    localStorageService.saveSettings({ ...localStorageService.getSettings(), ...updates });
+    warnUnlessSaved(localStorageService.saveSettings({ ...localStorageService.getSettings(), ...updates }));
   };
 
   const handleExport = () => {
@@ -147,7 +153,7 @@ function Settings() {
 
   const handleNotificationSettingsChange = (updates) => {
     const newSettings = { ...notificationSettings, ...updates };
-    notificationService.saveSettings(newSettings);
+    warnUnlessSaved(notificationService.saveSettings(newSettings));
     refreshNotificationSettings();
 
     // Restart checking with new settings

@@ -52,7 +52,7 @@ const FullScreenMode = ({
       aria-modal="true"
       aria-label="Full screen timer"
       data-fullscreen-timer=""
-      className="fixed inset-0 z-100 isolate flex flex-col items-center justify-center overflow-hidden bg-linear-to-br from-hero-from to-hero-to p-4 text-hero-foreground sm:p-8">
+      className="fixed inset-0 z-100 isolate flex flex-col overflow-x-hidden overflow-y-auto bg-linear-to-br from-hero-from to-hero-to p-4 text-hero-foreground sm:p-8">
       <WindLines className="-z-10 max-h-72 opacity-80" />
 
       <button
@@ -65,7 +65,8 @@ const FullScreenMode = ({
         <X className="h-5 w-5" />
       </button>
 
-      <div className="flex w-full max-w-4xl flex-col items-center justify-center space-y-8 sm:space-y-10">
+      {/* Auto margins, so a window too short for the view scrolls from its top; a phone on its side gets a smaller sun. */}
+      <div className="m-auto flex w-full max-w-4xl flex-col items-center justify-center space-y-8 sm:space-y-10 [@media(max-height:500px)]:space-y-4">
         <div className="px-4 text-center">
           <h2 aria-live="polite" className="inline-flex items-center gap-2.5 rounded-full bg-hero-foreground/10 px-4 py-1.5 text-[15px] font-semibold">
             <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: preset.color }} aria-hidden="true" />
@@ -73,15 +74,15 @@ const FullScreenMode = ({
           </h2>
         </div>
 
-        <div className="w-full max-w-3xl">
+        <div className="w-full max-w-3xl [@media(max-height:500px)]:max-w-xs">
           <SunDial progress={progress} isBreak={isBreak} running={isRunning}>
-            <div role="timer" className="text-[4rem] font-semibold leading-none tracking-[-0.04em] tabular-nums sm:text-[6rem] md:text-[7.5rem]">
+            <div role="timer" className="text-[4rem] font-semibold leading-none tracking-[-0.04em] tabular-nums sm:text-[6rem] md:text-[7.5rem] [@media(max-height:500px)]:text-[3.5rem]">
               {formatTime(timeLeft)}
             </div>
           </SunDial>
         </div>
 
-        <div className="flex items-center justify-center gap-5">
+        <div className="flex flex-wrap items-center justify-center gap-5">
           <button type="button" onClick={onReset} aria-label="Reset timer" title="Reset (R)" className={roundControl}>
             <RotateCcw className="h-5 w-5" />
           </button>

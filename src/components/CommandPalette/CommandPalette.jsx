@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
   ArrowRight, Calendar, CheckCheck, CircleHelp, Download, House,
@@ -13,6 +12,7 @@ import { downloadBackup } from '../../lib/backup';
 import { clearCompletedWithUndo } from '../../lib/taskActions';
 import { localStorageService } from '../../services/localStorage';
 import { searchService } from '../../services/searchService';
+import { useGoTo } from '../../hooks/useGoTo';
 import { useTheme } from '../../hooks/useTheme';
 import { useStoreValue, useTasks } from '../../hooks/useStore';
 
@@ -69,7 +69,7 @@ const dueLabel = (dueDate) => {
  * the input.
  */
 function CommandPalette({ open, onOpenChange, onShowShortcuts, onNewTask }) {
-  const navigate = useNavigate();
+  const navigate = useGoTo();
   const { preference, setPreference } = useTheme();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);

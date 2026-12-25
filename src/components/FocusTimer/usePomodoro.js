@@ -270,7 +270,7 @@ export function usePomodoro() {
   // Once answered, the intent leaves the address bar. Left there, `?start=1`
   // started the timer again on every reload.
   useEffect(() => {
-    if (intent && !expiryPending) setSearchParams({}, { replace: true });
+    if (intent && !expiryPending) setSearchParams({}, { replace: true, preventScrollReset: true });
   }, [intent, expiryPending, setSearchParams]);
 
   // The onboarding flag is a write to storage, so it waits for the commit.
