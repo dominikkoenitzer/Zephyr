@@ -200,6 +200,16 @@ class NotificationService {
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         new Notification(title, { body, icon: '/favicon.ico' });
       }
+    } catch {
+      this.showThroughWorker(title, body);
+    }
+  }
+
+  /** Chrome on Android refuses the constructor and shows a notification only through the service worker. */
+  async showThroughWorker(title, body) {
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      await registration?.showNotification(title, { body, icon: '/android-icon-192x192.png' });
     } catch (error) {
       console.error('Failed to show system notification:', error);
     }
