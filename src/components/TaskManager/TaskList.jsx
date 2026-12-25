@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { m, AnimatePresence } from 'motion/react';
 import {
@@ -81,6 +81,11 @@ const TaskList = () => {
   const checkRefs = useRef(new Map());
   const [searchParams, setSearchParams] = useSearchParams();
 
+  // Not autoFocus: Safari would scroll to the field, away from the place Back returns to.
+  useLayoutEffect(() => {
+    newTaskInputRef.current?.focus({ preventScroll: true });
+  }, []);
+
   // Which filter you left the list on survives a reload. An unfiltered list
   // after every refresh is the thing that makes filters not worth using.
   const [view, setView] = useState(() => {
@@ -133,7 +138,7 @@ const TaskList = () => {
     if (!newParam && !taskParam && !viewParam) return;
     if (newParam) newTaskInputRef.current?.focus();
     if (viewParam) localStorageService.saveViewPrefs({ taskView: viewParam, taskTag: '' });
-    setSearchParams({}, { replace: true });
+    setSearchParams({}, { replace: true, preventScrollReset: true });
   }, [newParam, taskParam, viewParam, setSearchParams]);
 
   const addTask = (e) => {
@@ -471,7 +476,6 @@ const TaskList = () => {
           </span>
           <input
             ref={newTaskInputRef}
-            autoFocus
             placeholder="Add a task"
             value={newTask}
             onChange={(e) => setNewTask(e.target.value)}
@@ -807,7 +811,7 @@ const TaskList = () => {
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
                 {/* Phones never see the row's hover actions, so deleting and
                     focusing live here too. */}
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -836,7 +840,7 @@ const TaskList = () => {
                     Focus
                   </Button>
                 </div>
-                <div className="ml-auto flex gap-2">
+                <div className="ml-auto flex flex-wrap justify-end gap-2">
                   <Button variant="outline" onClick={() => setEditingTask(null)}>
                     Cancel
                   </Button>

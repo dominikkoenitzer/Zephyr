@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { LazyMotion, domMax, MotionConfig, m } from 'motion/react';
 import { toast } from 'sonner';
 import TopBar from '../components/Layout/TopBar';
@@ -14,6 +14,7 @@ import { notificationService } from '../services/notificationService';
 import { localStorageService } from '../services/localStorage';
 import { requestPersistentStorage } from '../lib/backup';
 import { useAppShortcuts } from '../hooks/useAppShortcuts';
+import { useGoTo } from '../hooks/useGoTo';
 import { usePwaUpdate } from '../hooks/usePwaUpdate';
 import { useTimerWatch } from '../hooks/useTimerWatch';
 import { PipProvider } from '../components/FocusTimer/MiniTimer';
@@ -24,10 +25,17 @@ function AppLayout() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useGoTo();
   const [firstPath] = useState(location.pathname);
   const [navigated, setNavigated] = useState(false);
   if (!navigated && location.pathname !== firstPath) setNavigated(true);
+  // Back and forward move the route under an open palette or sheet; it goes with the page it was opened on.
+  const [overlayPath, setOverlayPath] = useState(location.pathname);
+  if (overlayPath !== location.pathname) {
+    setOverlayPath(location.pathname);
+    setPaletteOpen(false);
+    setShortcutsOpen(false);
+  }
 
   // Registers the service worker, and offers a reload when a new build lands.
   usePwaUpdate();
@@ -142,6 +150,8 @@ function AppLayout() {
           />
           <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} returnFocusRef={shortcutsBackRef} />
           <Toaster />
+          {/* A new page starts at its top; Back returns to where you were. */}
+          <ScrollRestoration />
         </div>
         </PipProvider>
       </MotionConfig>

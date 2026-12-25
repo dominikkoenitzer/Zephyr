@@ -108,20 +108,17 @@ const CalendarPicker = React.forwardRef(({ className, value, onChange, ...props 
         setIsOpen(false)
         return
       }
-      // Tab wraps inside the panel. Past its last control the browser would
-      // walk on to the page behind the modal, which nothing else stops while
-      // the dialog's own trap stands aside.
+      // Tab goes round inside the panel, step by step: Safari passes over buttons,
+      // and past the last control any browser would walk on to the page behind the
+      // modal, which nothing else stops while the dialog's own trap stands aside.
       if (event.key !== "Tab" || !panelRef.current) return
       const controls = [...panelRef.current.querySelectorAll("button:not([disabled])")]
       if (!controls.length) return
-      const first = controls[0]
-      const last = controls[controls.length - 1]
-      const active = document.activeElement
-      if (event.shiftKey ? active === first || !inPanel(active) : active === last || !inPanel(active)) {
-        event.stopPropagation()
-        event.preventDefault()
-        ;(event.shiftKey ? last : first).focus()
-      }
+      const at = controls.indexOf(document.activeElement)
+      const next = event.shiftKey ? controls[at - 1] || controls[controls.length - 1] : controls[at + 1] || controls[0]
+      event.stopPropagation()
+      event.preventDefault()
+      next.focus()
     }
     const handleFocusIn = (event) => {
       if (inPanel(event.target)) event.stopPropagation()

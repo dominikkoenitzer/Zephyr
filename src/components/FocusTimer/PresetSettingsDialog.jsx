@@ -30,7 +30,7 @@ const PresetSettingsDialog = ({
   onCancel,
 }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="w-[96vw] sm:max-w-3xl max-h-[92vh] overflow-y-auto p-0">
+    <DialogContent className="w-[96vw] sm:max-w-3xl max-h-[92vh] scroll-pb-24 overflow-y-auto p-0">
       <DialogHeader>
         <div className="px-5 pt-6 pb-2 sm:px-7 sm:pt-7">
           <DialogTitle>Edit timer preset</DialogTitle>
