@@ -12,6 +12,12 @@ export const longBreakDue = (completed, every = 4) => {
   return completed > 0 && completed % n === 0;
 };
 
+/** When someone last acted on a saved timer. One saved before acts were stamped counts as the oldest. */
+export const stampOf = (state) => (Number.isFinite(state?.actedAt) ? state.actedAt : 0);
+
+/** The stamp of an act at `at`: above every stamp in `known`, so a clock set back cannot make it look older. */
+export const nextStamp = (at, ...known) => Math.max(at, ...known.map((stamp) => stamp + 1));
+
 /**
  * The saved timer as the sidebar and the dashboard see it at `now`: the time
  * that has passed since it was saved comes off while it runs, and it says
