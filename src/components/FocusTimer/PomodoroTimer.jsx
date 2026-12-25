@@ -3,6 +3,8 @@ import {
   Play, Pause, SkipForward, Maximize2, PictureInPicture2, RotateCcw, Plus, Trash2, Edit2, Target,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { NightSurface } from '../ui/night-surface';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { useStoreValue, useTasks } from '../../hooks/useStore';
@@ -41,6 +43,9 @@ const PomodoroTimer = () => {
     selectedPreset,
     currentPreset,
     handlePresetChange,
+    askedPreset,
+    confirmPresetChange,
+    keepSession,
     handleCreatePreset,
     handleDeletePreset,
     isSettingsOpen,
@@ -384,6 +389,24 @@ const PomodoroTimer = () => {
             </p>
           )}
         </section>
+
+        {/* Asked before another preset ends the session under way. Closing it any way keeps the session. */}
+        <Dialog open={askedPreset !== null} onOpenChange={keepSession}>
+          <DialogContent className="w-[95vw] sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>End this session?</DialogTitle>
+              <DialogDescription className="pt-1">The time so far will not be logged.</DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2">
+              <Button variant="outline" onClick={keepSession}>
+                Keep going
+              </Button>
+              <Button variant="destructive" onClick={confirmPresetChange}>
+                End session
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <PresetSettingsDialog
           open={isSettingsOpen}

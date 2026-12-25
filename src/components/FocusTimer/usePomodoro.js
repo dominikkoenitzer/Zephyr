@@ -153,6 +153,8 @@ export function usePomodoro() {
   const [actedAt, setActedAt] = useState(restored.actedAt);
   // The end of a phase that ran out unseen, until it is finished.
   const [expiredAt, setExpiredAt] = useState(restored.expiredAt);
+  // The preset chosen while a focus session is under way, until the question about it is answered.
+  const [askedPreset, setAskedPreset] = useState(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [editingPreset, setEditingPreset] = useState(null);
@@ -198,6 +200,8 @@ export function usePomodoro() {
     setLongBreak(timer.longBreak);
     setActedAt(timer.actedAt);
     setExpiredAt(timer.expiredAt);
+    // The question was about the timer shown until now.
+    setAskedPreset(null);
     // The countdown anchors again, or it would run on to the end it had.
     setPhaseCount((n) => n + 1);
   };
@@ -233,6 +237,7 @@ export function usePomodoro() {
     });
     setActedAt(next.actedAt);
     setExpiredAt(null);
+    setAskedPreset(null);
     setSessionsCompleted(next.sessionsCompleted);
     setIsBreak(next.isBreak);
     setTimeLeft(next.timeLeft);
@@ -635,6 +640,20 @@ export function usePomodoro() {
   const handlePresetChange = (presetId) => {
     const at = standing();
     if (pressedOnStale(at) || presetId === at.selectedPreset) return;
+    // Focus time already gone would be lost with the session, so that is asked first.
+    if (!at.isBreak && (at.isRunning || at.timeLeft !== at.phaseTotal)) setAskedPreset(presetId);
+    else switchPreset(at, presetId);
+  };
+
+  /** Ends the session under way and takes the preset asked about. */
+  const confirmPresetChange = () => {
+    // A timer that was newer closed the question: it is not the session that was asked about.
+    if (followNewer() || !askedPreset) return;
+    setAskedPreset(null);
+    switchPreset(standing(), askedPreset);
+  };
+
+  const switchPreset = (at, presetId) => {
     stampAct(at);
     selectPreset(presetId);
     setIsRunning(false);
@@ -783,6 +802,9 @@ export function usePomodoro() {
     selectedPreset,
     currentPreset,
     handlePresetChange,
+    askedPreset,
+    confirmPresetChange,
+    keepSession: () => setAskedPreset(null),
     handleCreatePreset,
     handleDeletePreset,
 
