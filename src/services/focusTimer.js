@@ -8,7 +8,7 @@ import { notificationService } from './notificationService';
 import { DEFAULT_PRESETS, normalizePresetColor } from '../components/FocusTimer/presets';
 import { focusToday } from '../lib/dashboard';
 import { mergeStoredPresets, presetsToStore } from '../lib/presets';
-import { longBreakDue, nextPhase } from '../lib/timer';
+import { longBreakDue, nextPhase, nextStamp, stampOf } from '../lib/timer';
 
 export const PRESETS_KEY = 'focusTimerPresets';
 export const SELECTED_PRESET_KEY = 'selectedFocusPreset';
@@ -139,6 +139,7 @@ export function finishPhase({
   autoStartFocus,
   endedAt = Date.now(),
   sessionLength,
+  actedAt = 0,
 }) {
   const { workTime, shortBreak: breakTime, longBreak: longBreakTime } = preset;
   // The ended focus session is logged at the length it ran; the next phase takes the preset's.
@@ -159,13 +160,15 @@ export function finishPhase({
   // `total` is the next phase's full length, which it keeps even when the
   // preset is edited while it runs; `longBreak` says which break it is.
   const longBreak = phase.isBreak && longBreakDue(phase.sessionsCompleted, every);
+  // Read before the save below, which would hide that another tab already finished this break.
+  const before = localStorageService.getTimerState();
   const next = {
     ...phase,
     longBreak,
     total: phase.isBreak ? (longBreak ? longBreakTime : breakTime) : workTime,
+    // Stamped with the end itself, so a tab that notices it late cannot undo what was done since.
+    actedAt: nextStamp(endedAt, stampOf(before), actedAt),
   };
-  // Read before the save below, which would hide that another tab already finished this break.
-  const before = localStorageService.getTimerState();
 
   localStorageService.saveTimerState({
     timeLeft: next.timeLeft,
@@ -178,6 +181,7 @@ export function finishPhase({
     sessionTotal: next.total,
     longBreak,
     focusTask: sessionTask,
+    actedAt: next.actedAt,
   });
 
   if (isBreak) {

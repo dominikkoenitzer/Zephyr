@@ -7,9 +7,9 @@ import { DEFAULT_PRESETS, THEME_COLOR_OPTIONS, toHexColor } from './presets';
 import { ROUTE_META } from '../../routes/meta';
 
 import { formatTime } from '../../lib/time';
-import { longBreakDue as isLongBreakDue } from '../../lib/timer';
+import { longBreakDue as isLongBreakDue, nextStamp, stampOf } from '../../lib/timer';
 import { useStoreValue } from '../../hooks/useStore';
-import { finishPhase, readPresets, savePresets, SELECTED_PRESET_KEY } from '../../services/focusTimer';
+import { finishPhase, PRESETS_KEY, readPresets, savePresets, SELECTED_PRESET_KEY } from '../../services/focusTimer';
 import { warnStorageFull } from '../../lib/taskActions';
 
 // Re-exported so the Focus page keeps importing it from here.
@@ -28,6 +28,9 @@ function askToNotify() {
     Notification.requestPermission();
   }
 }
+
+/** The preset a timer runs on, or the first when its own is gone. */
+const chosenPreset = ({ presets, selectedPreset }) => presets.find((p) => p.id === selectedPreset) || presets[0];
 
 /** How long a phase of `preset` runs: focus, the short break or the long one. */
 const lengthOf = (preset, isBreak, long) =>
@@ -69,6 +72,7 @@ function readPersistedTimer() {
     expiredAt: null,
     phaseTotal: preset.workTime,
     longBreak: false,
+    actedAt: 0,
   };
 
   const state = localStorageService.getTimerState();
@@ -88,6 +92,7 @@ function readPersistedTimer() {
     // The length the saved phase started with, which a preset edit since then
     // does not change.
     phaseTotal: Number(state.sessionTotal) || lengthOf(preset, isBreak, longBreak),
+    actedAt: stampOf(state),
   };
 
   if (state.isRunning && state.lastSaved) {
@@ -104,6 +109,13 @@ function readPersistedTimer() {
 
   return { ...restored, timeLeft: state.timeLeft || preset.workTime };
 }
+
+/** The stored timer when someone acted on it after `actedAt`, in another tab or in the shell, else null. */
+const readNewerTimer = (actedAt) =>
+  stampOf(localStorageService.getTimerState()) > actedAt ? readPersistedTimer() : null;
+
+/** A stamp for an act right now, above the stored one and the page's own. */
+const stampNow = (actedAt) => nextStamp(Date.now(), stampOf(localStorageService.getTimerState()), actedAt);
 
 /**
  * All of the focus timer's state and behaviour: the countdown, session
@@ -137,6 +149,12 @@ export function usePomodoro() {
   // from the count: a break reached by skipping a session is short, even when
   // the count still says the long break (the one just taken) is due.
   const [longBreak, setLongBreak] = useState(restored.longBreak);
+  // When someone last acted on this timer. Every open Focus page follows the newest act.
+  const [actedAt, setActedAt] = useState(restored.actedAt);
+  // The end of a phase that ran out unseen, until it is finished.
+  const [expiredAt, setExpiredAt] = useState(restored.expiredAt);
+  // The preset chosen while a focus session is under way, until the question about it is answered.
+  const [askedPreset, setAskedPreset] = useState(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [editingPreset, setEditingPreset] = useState(null);
@@ -164,10 +182,41 @@ export function usePomodoro() {
   const [autoStartBreaks] = useStoreValue(readAutoStartBreaks);
   const [autoStartFocus] = useStoreValue(readAutoStartFocus);
 
-  const currentPreset = presets.find(p => p.id === selectedPreset) || presets[0];
+  const currentPreset = chosenPreset({ presets, selectedPreset });
   const workTime = currentPreset.workTime;
   const breakTime = currentPreset.shortBreak;
   const longBreakTime = currentPreset.longBreak;
+
+  /** Shows a timer read from storage in place of this page's own. Not an act, so it makes no stamp. */
+  const takeOver = (timer) => {
+    setPresets(timer.presets);
+    setSelectedPreset(timer.selectedPreset);
+    setTimeLeft(timer.timeLeft);
+    setIsRunning(timer.isRunning);
+    setIsBreak(timer.isBreak);
+    setSessionsCompleted(timer.sessionsCompleted);
+    setSessionTask(timer.sessionTask);
+    setPhaseTotal(timer.phaseTotal);
+    setLongBreak(timer.longBreak);
+    setActedAt(timer.actedAt);
+    setExpiredAt(timer.expiredAt);
+    // The question was about the timer shown until now.
+    setAskedPreset(null);
+    // The countdown anchors again, or it would run on to the end it had.
+    setPhaseCount((n) => n + 1);
+  };
+
+  /** Takes over a newer stored timer, if there is one, and returns it. */
+  const followNewer = () => {
+    const newer = readNewerTimer(actedAt);
+    if (newer) takeOver(newer);
+    return newer;
+  };
+  // Read by the effects below, which must not run again on every render.
+  const followNewerRef = useRef(followNewer);
+  useEffect(() => {
+    followNewerRef.current = followNewer;
+  });
 
   // `endedAt` is when the phase really ran out, which a background tab or a
   // closed one learns late; lib/timer decides what comes next from it.
@@ -184,7 +233,11 @@ export function usePomodoro() {
       autoStartBreaks,
       autoStartFocus,
       endedAt,
+      actedAt,
     });
+    setActedAt(next.actedAt);
+    setExpiredAt(null);
+    setAskedPreset(null);
     setSessionsCompleted(next.sessionsCompleted);
     setIsBreak(next.isBreak);
     setTimeLeft(next.timeLeft);
@@ -192,23 +245,24 @@ export function usePomodoro() {
     setLongBreak(next.longBreak);
     setIsRunning(next.isRunning);
     setPhaseCount((n) => n + 1);
-  }, [isBreak, sessionsCompleted, currentPreset, phaseTotal, selectedPreset, sessionTask, autoStartBreaks, autoStartFocus]);
+  }, [isBreak, sessionsCompleted, currentPreset, phaseTotal, selectedPreset, sessionTask, autoStartBreaks, autoStartFocus, actedAt]);
 
   // A session that ran out while the tab was closed still owes its completion
   // work: the streak, the session log and the notification. It is finished as
   // of when it ran out, so an automatic next phase has already been running.
-  const expiredAtRef = useRef(restored.expiredAt);
+  const finishedRef = useRef(null);
   useEffect(() => {
-    if (!expiredAtRef.current) return;
-    const endedAt = expiredAtRef.current;
-    expiredAtRef.current = null;
-    handleComplete(endedAt);
-  }, [handleComplete]);
+    if (!expiredAt || finishedRef.current === expiredAt) return;
+    finishedRef.current = expiredAt;
+    handleComplete(expiredAt);
+  }, [expiredAt, handleComplete]);
 
   // The phase under way is saved at the length it started with, so a preset
   // edit cannot change it for the shell either (finishExpiredPhase keeps the
   // saved lengths); the other phases carry the preset as it is now.
   useEffect(() => {
+    // Another page acted since: its timer is shown, not written over.
+    if (followNewerRef.current()) return;
     const longNow = isBreak && longBreak;
     localStorageService.saveTimerState({
       timeLeft,
@@ -221,8 +275,9 @@ export function usePomodoro() {
       sessionTotal: phaseTotal,
       longBreak: longNow,
       focusTask: sessionTask,
+      actedAt,
     });
-  }, [timeLeft, isRunning, isBreak, longBreak, sessionsCompleted, workTime, breakTime, longBreakTime, phaseTotal, sessionTask]);
+  }, [timeLeft, isRunning, isBreak, longBreak, sessionsCompleted, workTime, breakTime, longBreakTime, phaseTotal, sessionTask, actedAt]);
 
   // Inbound intent (task -> focus, resume, auto-start). Answered during render
   // so the session name and a `start=1` countdown are already right in the
@@ -233,8 +288,11 @@ export function usePomodoro() {
   const intent = searchParams.toString();
   const [handledIntent, setHandledIntent] = useState(null);
   // A phase that ran out while the tab was closed is finished first, or `start=1` read an expired break as a waiting one.
-  const expiryPending = Boolean(restored.expiredAt) && phaseCount === 0;
-  if (intent !== handledIntent && !expiryPending) {
+  const expiryPending = expiredAt !== null;
+  // An arrival is an act like any other, so what another page did since comes first.
+  const arrivedOn = intent && intent !== handledIntent && !expiryPending ? readNewerTimer(actedAt) : null;
+  if (arrivedOn) takeOver(arrivedOn);
+  if (intent !== handledIntent && !expiryPending && !arrivedOn) {
     setHandledIntent(intent);
 
     const linked = searchParams.get('task');
@@ -245,10 +303,12 @@ export function usePomodoro() {
         id: task.id || null,
         title: task.title
       });
+      setActedAt(stampNow(actedAt));
     } else if (searchParams.get('resume') === '1') {
       const last = localStorageService.getLastSession();
       if (last?.task) {
         setSessionTask(last.task);
+        setActedAt(stampNow(actedAt));
       }
     }
 
@@ -263,6 +323,7 @@ export function usePomodoro() {
         setPhaseTotal(workTime);
       }
       setIsRunning(true);
+      setActedAt(stampNow(actedAt));
       setHasAutoStarted(true);
     }
   }
@@ -306,6 +367,8 @@ export function usePomodoro() {
     let completed = false;
     const tick = () => {
       if (completed) return;
+      // Ended, reset or started anew elsewhere: that timer is followed, and this countdown is over.
+      if (followNewerRef.current()) return;
       const remaining = Math.max(0, Math.round((endAt - Date.now()) / 1000));
       setTimeLeft(remaining);
       if (remaining === 0) {
@@ -326,7 +389,41 @@ export function usePomodoro() {
     };
   }, [isRunning, phaseCount]);
 
-  // A pause of this same phase in another Focus tab holds here too, or this tab finished and logged the session the user paused.
+  // The list follows another tab. A chosen preset that is gone gives way to the first one, for a timer at rest at once.
+  const followPresets = () => {
+    const stored = readPresets();
+    setPresets(stored);
+    if (stored.some((p) => p.id === selectedPreset)) return;
+    setSelectedPreset(stored[0].id);
+    if (!isRunning && timeLeft === phaseTotal) {
+      const length = lengthOf(stored[0], isBreak, longBreak);
+      setTimeLeft(length);
+      setPhaseTotal(length);
+    }
+  };
+  const followPresetsRef = useRef(followPresets);
+  useEffect(() => {
+    followPresetsRef.current = followPresets;
+  });
+
+  // What another page does to the timer shows here at once, or as soon as this tab is looked at again.
+  useEffect(() => {
+    const onStorage = (event) => {
+      if (event.key === STORAGE_KEYS.TIMER_STATE) followNewerRef.current();
+      if (event.key === PRESETS_KEY) followPresetsRef.current();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') followNewerRef.current();
+    };
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  // A tab still on the version before stamps nothing: its pause of this same phase holds here too, or this tab finished and logged the session the user paused.
   useEffect(() => {
     if (!isRunning) return undefined;
     const onStorage = (event) => {
@@ -337,7 +434,7 @@ export function usePomodoro() {
       } catch {
         return;
       }
-      if (!saved || saved.isRunning !== false || Boolean(saved.isBreak) !== isBreak) return;
+      if (!saved || 'actedAt' in saved || saved.isRunning !== false || Boolean(saved.isBreak) !== isBreak) return;
       if ((saved.pomodorosCompleted || 0) !== sessionsCompleted) return;
       // A tab that was not running this session saves too, when its preset or task changes: its clock stands elsewhere.
       const left = Number(saved.timeLeft);
@@ -396,13 +493,28 @@ export function usePomodoro() {
     return () => window.removeEventListener('resize', updateCircumference);
   }, []);
 
+  /** The timer as it stands, after taking over what another page did since. Every act starts from it. */
+  const standing = () =>
+    followNewer() ?? { presets, selectedPreset, timeLeft, isRunning, isBreak, phaseTotal, longBreak, actedAt, expiredAt };
+
+  /** Stamps an act on the timer `at`, as `standing` gave it. */
+  const stampAct = (at) => setActedAt(stampNow(at.actedAt));
+
+  /** True when the page showed a timer at rest while one runs, or ran out, elsewhere: the press meant what was shown. */
+  const pressedOnStale = (at) => Boolean(at.expiredAt) || (!isRunning && at.isRunning);
+
   const toggleTimer = () => {
-    if (!isRunning) {
+    const start = !isRunning;
+    if (start) {
       localStorageService.saveOnboarding({ focusStarted: true });
       notificationService.unlockSound();
       askToNotify();
     }
-    setIsRunning(!isRunning);
+    const at = standing();
+    // The button said Start or Pause, and the timer may stand that way already.
+    if (at.expiredAt || at.isRunning === start) return;
+    stampAct(at);
+    setIsRunning(start);
   };
 
   // A phase starting afresh takes the preset's length as it is now.
@@ -412,8 +524,11 @@ export function usePomodoro() {
   };
 
   const resetTimer = () => {
+    const at = standing();
+    if (pressedOnStale(at)) return;
+    stampAct(at);
     setIsRunning(false);
-    startPhaseAt(lengthOf(currentPreset, isBreak, longBreak));
+    startPhaseAt(lengthOf(chosenPreset(at), at.isBreak, at.longBreak));
   };
 
   // Skipping is not finishing. It moves on to the next phase and records
@@ -422,17 +537,29 @@ export function usePomodoro() {
   // A skipped session is not counted, so the long break it could fall on is
   // the one already taken: the break after it is always the short one.
   const skipSession = () => {
+    const at = standing();
+    if (pressedOnStale(at)) return;
     // A focus session that has not started has nothing to skip, from any button or key.
-    if (!isBreak && timeLeft === phaseTotal) return;
+    if (!at.isBreak && at.timeLeft === at.phaseTotal) return;
+    const preset = chosenPreset(at);
+    stampAct(at);
     setIsRunning(false);
     setLongBreak(false);
-    if (isBreak) {
+    if (at.isBreak) {
       setIsBreak(false);
-      startPhaseAt(workTime);
+      startPhaseAt(preset.workTime);
     } else {
       setIsBreak(true);
-      startPhaseAt(breakTime);
+      startPhaseAt(preset.shortBreak);
     }
+  };
+
+  /** Points the session at a task, or at none, and leaves the clock alone. */
+  const chooseTask = (task) => {
+    const at = standing();
+    if (at.expiredAt) return;
+    stampAct(at);
+    setSessionTask(task);
   };
 
   const currentSessionTime = phaseTotal;
@@ -511,23 +638,42 @@ export function usePomodoro() {
   };
 
   const handlePresetChange = (presetId) => {
-    if (presetId === selectedPreset) return;
+    const at = standing();
+    if (pressedOnStale(at) || presetId === at.selectedPreset) return;
+    // Focus time already gone would be lost with the session, so that is asked first.
+    if (!at.isBreak && (at.isRunning || at.timeLeft !== at.phaseTotal)) setAskedPreset(presetId);
+    else switchPreset(at, presetId);
+  };
+
+  /** Ends the session under way and takes the preset asked about. */
+  const confirmPresetChange = () => {
+    // A timer that was newer closed the question: it is not the session that was asked about.
+    if (followNewer() || !askedPreset) return;
+    setAskedPreset(null);
+    switchPreset(standing(), askedPreset);
+  };
+
+  const switchPreset = (at, presetId) => {
+    const preset = readPresets().find((p) => p.id === presetId);
+    // Deleted elsewhere since it was shown: there is nothing to change to, and the session goes on.
+    if (!preset) return;
+    stampAct(at);
     selectPreset(presetId);
     setIsRunning(false);
-    const preset = presets.find(p => p.id === presetId);
-    if (preset) {
-      startPhaseAt(lengthOf(preset, isBreak, longBreak));
-    }
+    startPhaseAt(lengthOf(preset, at.isBreak, at.longBreak));
   };
 
   const handleSavePreset = () => {
     if (!editingPreset || !newPresetName.trim()) return;
     
     const updatedPreset = { ...editingPreset, name: newPresetName.trim() };
-    const updatedPresets = presets.map(p => 
-      p.id === editingPreset.id ? updatedPreset : p
-    );
-    
+    // Read anew by every change to the list: another tab or an import may have added to it since.
+    const stored = readPresets();
+    // One deleted elsewhere while it was edited here is kept, with what was typed.
+    const updatedPresets = stored.some((p) => p.id === editingPreset.id)
+      ? stored.map((p) => (p.id === editingPreset.id ? updatedPreset : p))
+      : [...stored, updatedPreset];
+
     // Not saved: the dialog stays open with the edit in it.
     if (!savePresets(updatedPresets)) {
       warnStorageFull();
@@ -535,16 +681,15 @@ export function usePomodoro() {
     }
     // Saved, so a later Cancel no longer takes it back.
     createdPresetRef.current = null;
-    setPresets(updatedPresets);
 
-    if (selectedPreset === editingPreset.id) {
-      const currentTime = lengthOf(updatedPreset, isBreak, longBreak);
-      // Only a timer at rest takes the new length; a paused session keeps
-      // the time it had left.
-      if (!isRunning && timeLeft === currentSessionTime) {
-        startPhaseAt(currentTime);
-      }
+    // Only a timer at rest takes the new length; a paused session keeps
+    // the time it had left.
+    const at = standing();
+    if (at.selectedPreset === editingPreset.id && !at.isRunning && at.timeLeft === at.phaseTotal) {
+      stampAct(at);
+      startPhaseAt(lengthOf(updatedPreset, at.isBreak, at.longBreak));
     }
+    setPresets(updatedPresets);
     
     setEditingPreset(null);
     setNewPresetName('');
@@ -566,19 +711,21 @@ export function usePomodoro() {
       sessionsUntilLongBreak: 4
     };
     
-    const updatedPresets = [...presets, newPreset];
+    const updatedPresets = [...readPresets(), newPreset];
     if (!savePresets(updatedPresets)) {
       warnStorageFull();
       return;
     }
-    setPresets(updatedPresets);
     // Chosen, and remembered as chosen, only while the timer is at rest: a
     // session under way keeps the preset it started with.
-    if (!isRunning && timeLeft === currentSessionTime) {
+    const at = standing();
+    if (!at.isRunning && at.timeLeft === at.phaseTotal) {
+      stampAct(at);
       selectPreset(newPreset.id);
-      startPhaseAt(lengthOf(newPreset, isBreak, longBreak));
+      startPhaseAt(lengthOf(newPreset, at.isBreak, at.longBreak));
     }
-    createdPresetRef.current = { id: newPreset.id, previous: selectedPreset };
+    setPresets(updatedPresets);
+    createdPresetRef.current = { id: newPreset.id, previous: at.selectedPreset };
     setEditingPreset(newPreset);
     setNewPresetName('New Timer');
     setIsSettingsOpen(true);
@@ -587,22 +734,24 @@ export function usePomodoro() {
   const handleDeletePreset = (presetId) => {
     if (DEFAULT_PRESETS.find(p => p.id === presetId)) return;
 
-    const updatedPresets = presets.filter(p => p.id !== presetId);
+    const updatedPresets = readPresets().filter(p => p.id !== presetId);
     if (!savePresets(updatedPresets)) {
       warnStorageFull();
       return;
     }
-    setPresets(updatedPresets);
 
-    if (selectedPreset === presetId) {
+    const at = standing();
+    if (at.selectedPreset === presetId) {
+      stampAct(at);
       selectPreset('pomodoro');
       // A session under way keeps its length; a timer at rest or paused
       // starts over on the preset it falls back to.
       const fallback = updatedPresets.find((p) => p.id === 'pomodoro') || updatedPresets[0];
-      if (!isRunning) {
-        startPhaseAt(lengthOf(fallback, isBreak, longBreak));
+      if (!at.isRunning && !at.expiredAt) {
+        startPhaseAt(lengthOf(fallback, at.isBreak, at.longBreak));
       }
     }
+    setPresets(updatedPresets);
   };
 
   /** Cancel an edit: close the dialog and drop the draft without saving it. */
@@ -612,14 +761,16 @@ export function usePomodoro() {
     if (created && created.id === editingPreset?.id) {
       // A preset made by New and never saved goes again, and the choice
       // before it comes back.
-      const updatedPresets = presets.filter((p) => p.id !== created.id);
-      setPresets(updatedPresets);
+      const updatedPresets = readPresets().filter((p) => p.id !== created.id);
       if (!savePresets(updatedPresets)) warnStorageFull();
-      if (selectedPreset === created.id) {
+      const at = standing();
+      if (at.selectedPreset === created.id) {
         const previous = updatedPresets.find((p) => p.id === created.previous) || updatedPresets[0];
+        stampAct(at);
         selectPreset(previous.id);
-        if (!isRunning) startPhaseAt(lengthOf(previous, isBreak, longBreak));
+        if (!at.isRunning && !at.expiredAt) startPhaseAt(lengthOf(previous, at.isBreak, at.longBreak));
       }
+      setPresets(updatedPresets);
     }
     setIsSettingsOpen(false);
     setEditingPreset(null);
@@ -644,13 +795,16 @@ export function usePomodoro() {
     // Session bookkeeping
     sessionsCompleted,
     sessionTask,
-    setSessionTask,
+    setSessionTask: chooseTask,
 
     // Presets
     presets,
     selectedPreset,
     currentPreset,
     handlePresetChange,
+    askedPreset,
+    confirmPresetChange,
+    keepSession: () => setAskedPreset(null),
     handleCreatePreset,
     handleDeletePreset,
 
