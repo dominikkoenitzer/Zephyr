@@ -22,10 +22,13 @@ class ThemeService {
   constructor() {
     this.mediaQuery = null;
     this.onSystemChange = null;
+    // A choice the browser would not store, kept for this visit.
+    this.unsaved = null;
   }
 
   /** @returns {'light'|'dark'|'system'} what the user asked for. */
   getPreference() {
+    if (this.unsaved) return this.unsaved;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       return THEME_PREFERENCES.includes(saved) ? saved : 'system';
@@ -61,12 +64,20 @@ class ThemeService {
     }
   }
 
+  /** Paint what another tab stored: it is the newer choice, also over one this tab could not store. */
+  followStored() {
+    this.unsaved = null;
+    this.applyColorMode(this.resolve());
+  }
+
   /** Store a preference, paint it, and tell the app. */
   setPreference(preference) {
     const next = THEME_PREFERENCES.includes(preference) ? preference : 'system';
     try {
       localStorage.setItem(STORAGE_KEY, next);
+      this.unsaved = null;
     } catch {
+      this.unsaved = next;
       // Non-persistent is still better than not switching at all.
     }
     const colorMode = this.resolve(next);

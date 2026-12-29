@@ -26,7 +26,7 @@ export function useTheme() {
     const onStorage = (event) => {
       if (event.key && event.key !== 'theme') return;
       // Another tab wrote the preference; repaint before reading it back.
-      themeService.applyColorMode(themeService.resolve());
+      themeService.followStored();
       sync();
     };
 
