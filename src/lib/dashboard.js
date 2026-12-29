@@ -20,9 +20,10 @@ export const msUntilNextDay = (now = new Date()) => {
 /** Monday 00:00 of the week `now` falls in. */
 export const weekStart = (now = new Date()) => {
   const d = new Date(now);
-  d.setHours(0, 0, 0, 0);
   const day = d.getDay();
   d.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
+  // Midnight is set on the Monday itself: a day whose clock skips midnight would leave its 01:00 on it.
+  d.setHours(0, 0, 0, 0);
   return d;
 };
 
