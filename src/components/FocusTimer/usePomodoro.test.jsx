@@ -331,4 +331,15 @@ describe('usePomodoro', () => {
     seconds(120);
     expect(localStorageService.getFocusSessions()).toHaveLength(1);
   });
+
+  it('takes nothing off a running session saved after now, as a clock set back leaves it', () => {
+    localStorage.setItem('zephyr_timer_state', JSON.stringify({
+      timeLeft: 300, isRunning: true, isBreak: false, pomodorosCompleted: 0,
+      workTime: 1500, breakTime: 300, longBreakTime: 900, sessionTotal: 1500, lastSaved: Date.now() + 3_600_000,
+    }));
+    mount();
+
+    expect(timer.timeLeft).toBe(300);
+    expect(timer.isRunning).toBe(true);
+  });
 });
