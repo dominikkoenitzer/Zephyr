@@ -19,7 +19,11 @@ export function warnStorageFull() {
 const orderAtDelete = new Map();
 const KEPT_ORDERS = 50;
 
+// Ids an older list held more than once; tasks saved long ago can share one.
+const sharedIds = new Set();
+
 const rememberOrder = (taskId, order) => {
+  if (order.indexOf(taskId) !== order.lastIndexOf(taskId)) sharedIds.add(taskId);
   orderAtDelete.delete(taskId);
   orderAtDelete.set(taskId, order);
   if (orderAtDelete.size > KEPT_ORDERS) orderAtDelete.delete(orderAtDelete.keys().next().value);
@@ -36,8 +40,11 @@ const stoodBefore = (other, taskId) => {
 /** Put a task back next to the tasks it stood between, else at its old index. False if the write failed. */
 const restoreAt = (task, index) => {
   const tasks = localStorageService.getTasks();
-  if (tasks.some((t) => t.id === task.id)) return true;
-  const sides = tasks.map((t) => stoodBefore(t.id, task.id));
+  // A shared id does not say which task is back, so there the whole task is compared.
+  const shared = sharedIds.has(task.id);
+  if (tasks.some((t) => t.id === task.id && (!shared || JSON.stringify(t) === JSON.stringify(task)))) return true;
+  // Nor does it say which of them stood where, so there the old index decides.
+  const sides = shared ? [] : tasks.map((t) => stoodBefore(t.id, task.id));
   const lastBefore = sides.lastIndexOf(true);
   const firstAfter = sides.indexOf(false);
   const at = lastBefore !== -1 ? lastBefore + 1 : firstAfter !== -1 ? firstAfter : Math.min(index, tasks.length);
