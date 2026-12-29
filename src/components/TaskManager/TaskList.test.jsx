@@ -101,3 +101,20 @@ describe('TaskList editor Focus button', () => {
     expect(container.querySelector('[data-probe]').textContent).toBe('Call the bank');
   });
 });
+
+describe('TaskList quick add across midnight', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('reads "tomorrow" on the day the task is added, not the day it was typed', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 29, 23, 59));
+    openList();
+    const input = container.querySelector('input[aria-label="Add a task"]');
+    type(input, 'Pay rent tomorrow');
+    vi.setSystemTime(new Date(2026, 11, 30, 0, 1));
+
+    act(() => input.form.requestSubmit());
+
+    expect(localStorageService.getTasks()).toMatchObject([{ title: 'Pay rent', dueDate: '2026-12-31' }]);
+  });
+});
