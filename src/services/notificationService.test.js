@@ -249,6 +249,24 @@ describe('notificationService: polling', () => {
     expect(notificationService.checkInterval).toBeNull();
     spy.mockRestore();
   });
+
+  it('starts reminding when another tab turns reminders on', () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      notificationService.saveSettings({ ...notificationService.getSettings(), enabled: false });
+      notificationService.startChecking();
+      localStorageService.addTask({ title: 'Send the invoice', dueDate: dayKey(0) });
+      // Another tab's Settings writes the switch; this tab only sees the stored value.
+      localStorage.setItem('zephyr_notification_settings', JSON.stringify({ ...notificationService.getSettings(), enabled: true }));
+
+      vi.advanceTimersByTime(60_000);
+
+      expect(notificationService.getNotifications().map((n) => n.message)).toEqual(['Send the invoice is due today']);
+    } finally {
+      notificationService.stopChecking();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('notificationService: stored settings', () => {

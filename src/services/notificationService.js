@@ -395,9 +395,7 @@ class NotificationService {
     // leave a checker running that nothing can stop.
     this.stopChecking();
 
-    const settings = this.getSettings();
-    if (!settings.enabled) return;
-
+    // No early return when reminders are off: each check reads the switch, so one turned on in another tab is followed.
     // Check immediately
     this.checkTaskDueDates();
 
