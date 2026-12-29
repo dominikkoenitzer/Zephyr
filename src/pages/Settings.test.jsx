@@ -123,6 +123,40 @@ describe('Settings, import', () => {
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith('Could not save that backup here, so nothing changed.');
   });
+
+  it("Merge keeps this device's tasks, settings and theme, and adds the file's tasks", async () => {
+    localStorage.setItem('zephyr_tasks', JSON.stringify({ tasks: [T('own')] }));
+    localStorage.setItem('zephyr_settings', JSON.stringify({ autoStartBreaks: true }));
+    localStorage.setItem('theme', 'dark');
+    open();
+    await pick(backupText({
+      zephyr_tasks: JSON.stringify({ tasks: [T('a')] }),
+      zephyr_settings: JSON.stringify({ autoStartBreaks: false }),
+      theme: 'light',
+    }));
+    const hereColumn = [...document.querySelectorAll('[role="dialog"] tbody tr')].map((row) => row.children[1].textContent);
+    expect(hereColumn).toEqual(['1', '0']);
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    act(() => button('Merge', document.querySelector('[role="dialog"]')).click());
+
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith('Merged', { description: '1 new task.' });
+    expect(localStorageService.getTasks().map((task) => task.id)).toEqual(['own', 'a']);
+    expect(localStorageService.getSettings().autoStartBreaks).toBe(true);
+    expect(localStorage.getItem('theme')).toBe('dark');
+  });
+
+  it('Cancel leaves everything as it was', async () => {
+    localStorage.setItem('zephyr_tasks', JSON.stringify({ tasks: [T('own')] }));
+    const before = collectBackupData();
+    open();
+    await pick(backupText({ zephyr_tasks: JSON.stringify({ tasks: [T('a')] }) }));
+    act(() => button('Cancel', document.querySelector('[role="dialog"]')).click());
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(collectBackupData()).toEqual(before);
+  });
 });
 
 describe('Settings, delete all data', () => {

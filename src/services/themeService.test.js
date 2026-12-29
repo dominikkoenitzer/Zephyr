@@ -80,3 +80,36 @@ describe('themeService painting', () => {
     expect(themeService.getCurrentColorMode()).toBe('light');
   });
 });
+
+describe('themeService in a browser that blocks site data', () => {
+  it('keeps the chosen theme for the visit, so the next press moves on from it', () => {
+    const blocked = () => { throw new DOMException('No.', 'SecurityError'); };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+    try {
+      themeService.setPreference('light');
+      expect(themeService.getPreference()).toBe('light');
+      expect(themeService.cyclePreference().preference).toBe('dark');
+      expect(themeService.getCurrentColorMode()).toBe('dark');
+    } finally {
+      vi.restoreAllMocks();
+      themeService.setPreference('system');
+    }
+  });
+
+  it('gives way to a theme another tab stored', () => {
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Full.', 'QuotaExceededError'); });
+    try {
+      themeService.setPreference('dark');
+      expect(themeService.getPreference()).toBe('dark');
+      set.mockRestore();
+      localStorage.setItem('theme', 'light');
+      themeService.followStored();
+      expect(themeService.getPreference()).toBe('light');
+      expect(themeService.getCurrentColorMode()).toBe('light');
+    } finally {
+      vi.restoreAllMocks();
+      themeService.setPreference('system');
+    }
+  });
+});

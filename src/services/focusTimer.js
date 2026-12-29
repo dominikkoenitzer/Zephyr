@@ -95,6 +95,8 @@ export const savePresets = (presets) =>
 
 // The end of the last session that could not be saved.
 let unsavedEnd = null;
+// The end of the last break announced while the timer could not be saved.
+let unsavedBreakEnd = null;
 
 /** Counts the day the session ended on, which is not always today. */
 const updateStreak = (endedAt) => {
@@ -170,7 +172,7 @@ export function finishPhase({
     actedAt: nextStamp(endedAt, stampOf(before), actedAt),
   };
 
-  localStorageService.saveTimerState({
+  const kept = localStorageService.saveTimerState({
     timeLeft: next.timeLeft,
     isRunning: next.isRunning,
     isBreak: next.isBreak,
@@ -187,6 +189,10 @@ export function finishPhase({
   if (isBreak) {
     // The other tab moved the timer on to focus and gave the chime already.
     if (before?.isBreak === false) return next;
+    // A timer the full storage did not take brings the shell back here every second, and once is enough. The Focus
+    // page and the shell read the same end a moment apart, and no break is shorter than a minute.
+    if (unsavedBreakEnd !== null && Math.abs(unsavedBreakEnd - endedAt) < SAME_SESSION_MS) return next;
+    if (!kept) unsavedBreakEnd = endedAt;
     // The break's count, from the stored timer every tab shares: the same for one break whatever each tab's clock says.
     const key = String(before?.pomodorosCompleted ?? completed);
     chimeOncePerBreakEnd(key, () => {

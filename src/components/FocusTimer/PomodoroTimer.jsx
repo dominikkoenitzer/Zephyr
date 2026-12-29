@@ -63,6 +63,15 @@ const PomodoroTimer = () => {
     setIsFullScreen,
   } = usePomodoro();
 
+  // The row leaves with its Delete button, so a focused button hands focus to the preset beside it.
+  const deletePreset = (event, presetId) => {
+    event.stopPropagation();
+    const row = event.currentTarget.closest('li');
+    const hadFocus = row?.contains(document.activeElement);
+    const beside = (row?.nextElementSibling || row?.previousElementSibling)?.querySelector('button[aria-pressed]');
+    if (handleDeletePreset(presetId) && hadFocus) beside?.focus();
+  };
+
   // The day comes from a hook that re-renders at midnight, so an idle page left open overnight moves to the new day.
   const day = useToday();
   const now = useMemo(() => startOfDay(day), [day]);
@@ -317,10 +326,7 @@ const PomodoroTimer = () => {
                             type="button"
                             aria-label={`Delete ${preset.name}`}
                             className="flex h-8 w-8 items-center justify-center rounded-full bg-card text-muted-foreground shadow-(--shadow-sm) transition-colors hover:text-destructive-strong focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeletePreset(preset.id);
-                            }}
+                            onClick={(e) => deletePreset(e, preset.id)}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -348,10 +354,7 @@ const PomodoroTimer = () => {
                           type="button"
                           aria-label={`Delete ${preset.name}`}
                           className="flex h-8 w-8 items-center justify-center rounded-full bg-card text-muted-foreground shadow-(--shadow-sm) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeletePreset(preset.id);
-                          }}
+                          onClick={(e) => deletePreset(e, preset.id)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

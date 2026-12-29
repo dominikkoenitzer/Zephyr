@@ -731,13 +731,14 @@ export function usePomodoro() {
     setIsSettingsOpen(true);
   };
 
+  /** Deletes a custom preset. False when it was not deleted. */
   const handleDeletePreset = (presetId) => {
-    if (DEFAULT_PRESETS.find(p => p.id === presetId)) return;
+    if (DEFAULT_PRESETS.find(p => p.id === presetId)) return false;
 
     const updatedPresets = readPresets().filter(p => p.id !== presetId);
     if (!savePresets(updatedPresets)) {
       warnStorageFull();
-      return;
+      return false;
     }
 
     const at = standing();
@@ -752,6 +753,7 @@ export function usePomodoro() {
       }
     }
     setPresets(updatedPresets);
+    return true;
   };
 
   /** Cancel an edit: close the dialog and drop the draft without saving it. */

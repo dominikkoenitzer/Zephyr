@@ -42,6 +42,10 @@ export const routes = [
         element: <Navigate to="/tasks" replace />,
       },
       {
+        path: 'home',
+        element: <Navigate to="/" replace />,
+      },
+      {
         path: 'settings',
         element: withPageLoader(Settings),
       },

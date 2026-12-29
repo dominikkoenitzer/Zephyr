@@ -103,6 +103,54 @@ describe('the end of a phase, said in the app', () => {
     await vi.waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
     expect(toast.success).toHaveBeenCalledWith('Break over', { description: 'The next session is ready when you are.' });
   });
+
+  it('says once that a break is over when the full storage keeps the timer from moving on', async () => {
+    localStorageService.saveTimerState({
+      timeLeft: 0, isRunning: true, isBreak: true, pomodorosCompleted: 1, workTime: 1500, breakTime: 300, longBreakTime: 900, sessionTotal: 300,
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full.', 'QuotaExceededError');
+    });
+    try {
+      // The shell checks the stored timer every second.
+      [1, 2, 3].forEach(() => finishExpiredPhase());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(notificationService.playChime).toHaveBeenCalledTimes(1);
+      expect(toast.success).toHaveBeenCalledTimes(1);
+      // Room is freed before the next check: the timer moves on without saying it again.
+      Storage.prototype.setItem.mockRestore();
+      finishExpiredPhase();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(localStorageService.getTimerState().isBreak).toBe(false);
+      expect(notificationService.playChime).toHaveBeenCalledTimes(1);
+      expect(toast.success).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('does not say it again when Focus ended the break and the shell finds the stored one', async () => {
+    const start = Date.now() + 3_600_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+    localStorageService.saveTimerState({
+      timeLeft: 60, isRunning: true, isBreak: true, pomodorosCompleted: 1, workTime: 1500, breakTime: 300, longBreakTime: 900, sessionTotal: 300,
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full.', 'QuotaExceededError');
+    });
+    clock.mockReturnValue(start + 62_000);
+    // Focus counts on its own and sees the end a moment before the stored one.
+    finishPhase({
+      isBreak: true, completed: 1, preset, selectedPreset: 'pomodoro', sessionTask: null,
+      autoStartBreaks: false, autoStartFocus: false, endedAt: start + 59_700,
+    });
+    finishExpiredPhase();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(notificationService.playChime).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('the focus streak', () => {
