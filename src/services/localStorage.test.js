@@ -238,6 +238,12 @@ describe('localStorageService: cleared tasks', () => {
     ]);
   });
 
+  it('leaves a deleted unfinished task out of the finished ones', () => {
+    localStorageService.saveTasks([finished('a'), { id: 'b', title: 'b', completed: false }]);
+    localStorageService.saveTasks([]);
+    expect(localStorageService.getClearedTasks().map((entry) => entry.id)).toEqual(['a']);
+  });
+
   it('reads a damaged record as empty instead of throwing', () => {
     expect(readTaskRecord('{not json')).toEqual({ tasks: [], cleared: [] });
     expect(readTaskRecord(JSON.stringify({ tasks: 'x', cleared: [null, 1, { id: 2 }, { id: 'ok' }] })))
