@@ -96,7 +96,8 @@ function readPersistedTimer() {
   };
 
   if (state.isRunning && state.lastSaved) {
-    const elapsed = Math.floor((Date.now() - state.lastSaved) / 1000);
+    // A save after now, left by a clock set back, takes nothing off, as in timerSnapshot.
+    const elapsed = Math.max(0, Math.floor((Date.now() - state.lastSaved) / 1000));
     const timeLeft = Math.max(0, state.timeLeft - elapsed);
     return {
       ...restored,

@@ -69,6 +69,20 @@ const chimeOncePerBreakEnd = (key, chime) => {
   chime();
 };
 
+const LENGTH_KEYS = ['workTime', 'shortBreak', 'longBreak'];
+const isLength = (value) => Number(value) > 0 && Number.isFinite(Number(value));
+
+// A length that is not a positive number, which a backup can bring in, reads as the built-in one, or Pomodoro's.
+const withLengths = (preset) => {
+  if (LENGTH_KEYS.every((key) => isLength(preset[key]))) return preset;
+  const builtIn = DEFAULT_PRESETS.find((d) => d.id === preset.id) || DEFAULT_PRESETS[0];
+  const fixed = { ...preset };
+  LENGTH_KEYS.forEach((key) => {
+    if (!isLength(fixed[key])) fixed[key] = builtIn[key];
+  });
+  return fixed;
+};
+
 /** Saved presets: the built-ins with any stored edits, then the custom ones. */
 export function readPresets() {
   try {
@@ -82,7 +96,7 @@ export function readPresets() {
         ...p,
         color: normalizePresetColor(p.color),
       }));
-    return mergeStoredPresets(parsed, DEFAULT_PRESETS);
+    return mergeStoredPresets(parsed, DEFAULT_PRESETS).map(withLengths);
   } catch (error) {
     console.error('Failed to load presets:', error);
     return [...DEFAULT_PRESETS];

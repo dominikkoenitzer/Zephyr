@@ -144,13 +144,15 @@ const TaskList = () => {
   const addTask = (e) => {
     e.preventDefault();
     if (!newTask.trim()) return;
+    // Parsed again now: a preview typed before midnight would date "tomorrow" a day early.
+    const submitted = parseQuickTask(newTask);
 
     const added = localStorageService.addTask({
-      title: parsed.title,
+      title: submitted.title,
       description: '',
-      priority: parsed.priority || 'medium',
-      dueDate: parsed.dueDate || null,
-      tags: parsed.tags,
+      priority: submitted.priority || 'medium',
+      dueDate: submitted.dueDate || null,
+      tags: submitted.tags,
     });
     if (!added) {
       warnStorageFull();

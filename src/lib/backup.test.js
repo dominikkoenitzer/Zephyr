@@ -628,6 +628,14 @@ describe('mergeTaskRecords', () => {
     expect([merged.added, merged.updated]).toEqual([0, 0]);
   });
 
+  it('does not list a task as cleared while local tasks with its id stay in the list', () => {
+    const mine = { tasks: [T('a', { title: 'one', completed: true, completedAt: '2026-10-04T08:00:00.000Z' }), T('a', { title: 'two' })], cleared: [] };
+    const theirs = { tasks: [], cleared: [{ id: 'a', completedAt: '2026-10-04T08:00:00.000Z', clearedAt: '2026-10-09T08:00:00.000Z' }] };
+    const merged = mergeTaskRecords(mine, theirs);
+    expect(merged.tasks.map((t) => t.title)).toEqual(['one', 'two']);
+    expect(merged.cleared).toEqual([]);
+  });
+
   it('leaves a stored task that is null in place', () => {
     const merged = mergeTaskRecords({ tasks: [null, T('a')], cleared: [] }, none);
     expect(merged.tasks).toEqual([null, T('a')]);
