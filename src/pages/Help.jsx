@@ -43,7 +43,7 @@ function Help() {
     },
     {
       question: "Can I customize timer durations?",
-      answer: "Yes. Zephyr ships presets for Pomodoro, Short Focus, Deep Work and Meditation, and you can add your own with whatever work, short break and long break durations you want. On the Focus page, pick a preset from the Presets card; hover one to edit it, or press New to add another.",
+      answer: "Yes. Zephyr ships presets for Pomodoro, Short Focus, Deep Work and Meditation, and you can add your own with whatever work, short break and long break durations you want. On the Focus page, pick a preset from the Presets card; the pencil beside it edits it, and New adds another.",
       icon: Settings,
       iconColor: "text-primary-strong",
       bgColor: "bg-primary/10"
