@@ -7,11 +7,13 @@ import { useGoTo } from '../../hooks/useGoTo';
 import { useStoreValue } from '../../hooks/useStore';
 
 const readNotifications = () => notificationService.getNotifications();
+const readSettings = () => notificationService.getSettings();
 
 const NotificationCenter = ({ id, onClose }) => {
   // Live like the bell badge: every save in the service broadcasts a change,
   // so a reminder that arrives while the panel is open shows at once.
   const [notifications] = useStoreValue(readNotifications);
+  const [settings] = useStoreValue(readSettings);
   const navigate = useGoTo();
   const panelRef = useRef(null);
   const settingsRef = useRef(null);
@@ -46,6 +48,16 @@ const NotificationCenter = ({ id, onClose }) => {
   const unreadNotifications = notifications.filter(n => !n.read);
   const earlierNotifications = notifications.filter(n => n.read);
   const unreadCount = unreadNotifications.length;
+  // The empty panel names only what its switches still let arrive.
+  const tasksOn = notificationService.allows('task', settings);
+  const timerOn = notificationService.allows('timer', settings);
+  const emptyText = tasksOn && timerOn
+    ? 'Reminders about due tasks and finished sessions show up here.'
+    : tasksOn
+      ? 'Reminders about due tasks show up here.'
+      : timerOn
+        ? 'Finished sessions show up here.'
+        : 'Notifications are off in Settings.';
 
   return (
     <div
@@ -99,7 +111,7 @@ const NotificationCenter = ({ id, onClose }) => {
             <Bell className="h-8 w-8 sm:h-12 sm:w-12 text-muted-foreground mb-2 sm:mb-3 opacity-50" />
             <p className="text-xs sm:text-sm font-medium text-foreground mb-0.5 sm:mb-1">No notifications</p>
             <p className="text-[10px] sm:text-xs text-muted-foreground text-center px-2">
-              Reminders about due tasks and finished sessions show up here.
+              {emptyText}
             </p>
           </div>
         ) : (
