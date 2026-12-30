@@ -207,6 +207,7 @@ const PomodoroTimer = () => {
               ref={fullScreenButtonRef}
               type="button"
               onClick={() => setIsFullScreen(true)}
+              onKeyDown={ignoreHeldEnter}
               className={cn(roundControl, 'h-10 w-10')}
               aria-label="Full screen"
               title="Full screen (F)"

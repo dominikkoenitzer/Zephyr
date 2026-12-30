@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services/notificationService', () => ({
-  notificationService: { createNotification: vi.fn(), playChime: vi.fn(), unlockSound: vi.fn(), showOsNotification: vi.fn() },
+  notificationService: { allows: () => false, createNotification: vi.fn(), playChime: vi.fn(), unlockSound: vi.fn(), showOsNotification: vi.fn() },
 }));
 
 const { default: PomodoroTimer } = await import('./PomodoroTimer');
@@ -61,3 +61,32 @@ describe('deleting a preset under a held Enter', () => {
     expect(container.querySelector('button[aria-pressed="true"]').textContent).toBe(chosenBefore);
   });
 });
+
+describe('full screen under a held Enter', () => {
+  beforeEach(() => localStorage.clear());
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const button = (label) => document.querySelector(`button[aria-label="${label}"]`);
+
+  it('opens full screen once and leaves the timer alone', () => {
+    render();
+    holdEnter(button('Full screen'), 5);
+    expect(button('Exit fullscreen')).not.toBeNull();
+    expect(document.activeElement).toBe(button('Start timer'));
+    expect(button('Pause timer')).toBeNull();
+  });
+
+  it('leaves full screen once and does not open it again', () => {
+    render();
+    act(() => button('Full screen').click());
+    holdEnter(button('Exit fullscreen'), 5);
+    expect(button('Exit fullscreen')).toBeNull();
+    expect(document.activeElement).toBe(button('Full screen'));
+    expect(button('Pause timer')).toBeNull();
+  });
+});
+
