@@ -54,6 +54,7 @@ const PresetSettingsDialog = ({
               <CustomNumberInput
                 id="preset-work-time"
                 label="Focus time"
+                wrongText="Enter whole minutes."
                 min={1}
                 max={120}
                 step={1}
@@ -70,6 +71,7 @@ const PresetSettingsDialog = ({
               <CustomNumberInput
                 id="preset-short-break"
                 label="Short break"
+                wrongText="Enter whole minutes."
                 min={1}
                 max={60}
                 step={1}
@@ -86,6 +88,7 @@ const PresetSettingsDialog = ({
               <CustomNumberInput
                 id="preset-long-break"
                 label="Long break"
+                wrongText="Enter whole minutes."
                 min={1}
                 max={120}
                 step={1}
@@ -102,6 +105,7 @@ const PresetSettingsDialog = ({
               <CustomNumberInput
                 id="preset-sessions"
                 label="Sessions until long break"
+                wrongText="Enter a whole number."
                 min={1}
                 max={10}
                 step={1}

@@ -133,6 +133,60 @@ describe('typing into the preset lengths', () => {
     expect(field('preset-work-time').value).toBe('45');
   });
 
+  it.each([
+    ['preset-work-time', 'Enter whole minutes.'],
+    ['preset-short-break', 'Enter whole minutes.'],
+    ['preset-long-break', 'Enter whole minutes.'],
+    ['preset-sessions', 'Enter a whole number.'],
+  ])('says under %s what it takes after a wrong entry, and keeps saying it once the old number is back', (id, sentence) => {
+    const note = field(`${id}-error`);
+    const notes = () => ['preset-work-time', 'preset-short-break', 'preset-long-break', 'preset-sessions'].map((other) => field(`${other}-error`).textContent).join('');
+    // The live region is there before its text, or a screen reader stays silent.
+    expect(note.getAttribute('aria-live')).toBe('polite');
+    expect(notes()).toBe('');
+    typeKeys(id, '2.5');
+    expect(notes()).toBe(sentence);
+    expect(field(id).getAttribute('aria-describedby')).toBe(note.id);
+    const spoken = note.firstChild;
+    act(() => field('preset-name').focus());
+    expect(field(id).value).not.toBe('2.5');
+    expect(notes()).toBe(sentence);
+    // The same text node, so it is not read out a second time.
+    expect(note.firstChild).toBe(spoken);
+    expect(field(id).hasAttribute('aria-describedby')).toBe(false);
+    typeKeys(id, '6');
+    expect(notes()).toBe('');
+  });
+
+  it('says nothing for an emptied field or a zero, and a step button clears the sentence', () => {
+    const note = field('preset-work-time-error');
+    empty('preset-work-time');
+    act(() => field('preset-name').focus());
+    expect(note.textContent).toBe('');
+    typeKeys('preset-work-time', '0');
+    expect(note.textContent).toBe('');
+    typeKeys('preset-work-time', 'x');
+    expect(note.textContent).toBe('Enter whole minutes.');
+    act(() => document.querySelector('[aria-label="Increase Focus time"]').click());
+    expect(note.textContent).toBe('');
+    typeKeys('preset-work-time', 'x');
+    act(() => document.querySelector('[aria-label="Decrease Focus time"]').click());
+    expect(note.textContent).toBe('');
+  });
+
+  it('puts the sentence in anew for a second wrong entry, or a screen reader stays silent', () => {
+    const note = field('preset-work-time-error');
+    typeKeys('preset-work-time', '-5');
+    const first = note.firstChild;
+    act(() => field('preset-name').focus());
+    typeKeys('preset-work-time', '-');
+    expect(note.textContent).toBe('Enter whole minutes.');
+    expect(note.firstChild).not.toBe(first);
+    const second = note.firstChild;
+    typeKeys('preset-work-time', '-7');
+    expect(note.firstChild).toBe(second);
+  });
+
   it('leaves a length under a minute alone when the field is left with text that is not a number', () => {
     act(() => root.render(<Editor key="short" initial={{ ...start, workTime: 30 }} />));
     typeKeys('preset-work-time', 'x');
