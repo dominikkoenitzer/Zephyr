@@ -480,6 +480,24 @@ describe('parseQuickTask: a date word inside a longer phrase', () => {
     expect(on('Monday or Tuesday call, book on friday')).toMatchObject({ title: 'Monday or Tuesday call, book', dueDate: '2027-01-01' });
   });
 
+  it('still reads a date that a joining word follows when no second date comes after it', () => {
+    expect(on('Gym tomorrow - 45 min')).toMatchObject({ title: 'Gym - 45 min', dueDate: '2026-12-31' });
+    expect(on('Work late tomorrow until 9pm')).toMatchObject({ title: 'Work late until 9pm', dueDate: '2026-12-31' });
+    expect(on('Send report tomorrow to 3 clients')).toMatchObject({ title: 'Send report to 3 clients', dueDate: '2026-12-31' });
+    expect(on('Send slides tomorrow to Jan')).toMatchObject({ title: 'Send slides to Jan', dueDate: '2026-12-31' });
+    expect(on('Review chapter 3 - friday')).toMatchObject({ title: 'Review chapter 3 -', dueDate: '2027-01-01' });
+    expect(on('Email Sam tomorrow, next steps')).toMatchObject({ title: 'Email Sam, next steps', dueDate: '2026-12-31' });
+    expect(on('Call Bob tomorrow, may need docs')).toMatchObject({ title: 'Call Bob, may need docs', dueDate: '2026-12-31' });
+    expect(on('Trip aug 25 to aug 29')).toMatchObject({ title: 'Trip aug 25 to aug 29', dueDate: null });
+    expect(on('Pay rent aug 25 and 26')).toMatchObject({ title: 'Pay rent aug 25 and 26', dueDate: null });
+  });
+
+  it('reads a long pasted line in good time', () => {
+    const started = Date.now();
+    parseQuickTask('monday or tuesday '.repeat(4000));
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
   it('leaves a repeat whole and takes no date from it', () => {
     expect(on('Gym every monday')).toMatchObject({ title: 'Gym every monday', dueDate: null });
     expect(on('Water plants every other friday')).toMatchObject({ title: 'Water plants every other friday', dueDate: null });

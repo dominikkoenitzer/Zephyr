@@ -24,8 +24,11 @@ const JOIN = '(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|
 // A number with any other word after it counts that word: "1/2 kg", "1/2 price shoes", "may 2 people".
 const countsWord = (free = JOIN) => `\\s+(?!(?:${free})(?![a-z]))[a-z\\u00c0-\\uffff]`;
 // A word that can start a date, and the words that join two of them into a span or a choice.
-const DAYWORD = `(?:${WEEKDAYS.join('|')}|${SHORT_DAY}|${MONTH_WORD}|today|tonight|tomorrow|tmrw|tmr|next)(?![a-z])`;
-const DAYISH = `(?:\\d|${DAYWORD})`;
+const DAY_NAME = `(?:${WEEKDAYS.join('|')}|${SHORT_DAY}|today|tonight|tomorrow|tmrw|tmr)(?![a-z])`;
+// A date that starts here: "friday", "next week", "aug 29", "6 march", "12/26".
+const DATE_AHEAD = `(?:(?:next\\s+)?${DAY_NAME}|next\\s+week(?![a-z])|${MONTH_WORD}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?![\\d/:a-z])|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_WORD}(?![a-z])|\\d{1,2}\\/\\d{1,2}(?![\\d/:])|\\d{4}-\\d{2}-\\d{2})`;
+// A date that ends here: "monday", "next week", "aug 25", "6 march", "12/25".
+const DATE_BEHIND = `(?:${DAY_NAME}|week(?![a-z])|${MONTH_WORD}(?![a-z])|${MONTH_WORD}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|\\d{4}-\\d{2}-\\d{2})`;
 const SPAN = '(?:to|or|and|through|thru|till|until|-|\u2013)';
 // A date may stand in brackets or before a mark: "(tomorrow)", "friday:".
 const LEAD = '((?:^|\\s)[(\\[]?)';
@@ -219,22 +222,38 @@ export function parseQuickTask(input) {
     { re: new RegExp(`${LEAD}(tomorrow|tmrw|tmr)${END}`, 'i'), run: () => addDays(today, 1) },
   ];
 
+  // The words just before and after a match; a short stretch, so a long pasted line stays quick.
+  const textBefore = (m) => {
+    const from = Math.max(0, m.index - 60);
+    return from ? text.slice(from, m.index).replace(/^\S+/, '') : text.slice(0, m.index);
+  };
+  const nearBefore = (m) => textBefore(m) + m[1];
+  const nearAfter = (m) => text.slice(m.index + m[0].length, m.index + m[0].length + 60);
   // An opening bracket counts only with its closing one right after the date: "(tomorrow)".
   const wrapped = (m) =>
-    (/[([]/.test(m[1]) || /[([](?:by|on|due|until)\s*$/i.test(text.slice(0, m.index))) === /^[)\]]/.test(text.slice(m.index + m[0].length));
+    (/[([]/.test(m[1]) || /[([](?:by|on|due|until)\s*$/i.test(textBefore(m))) === /^[)\]]/.test(nearAfter(m));
   // A date after "after" or "the day before" names some other day: "the day after tomorrow".
   // After "every" or "each" it is a repeat, and tasks do not repeat: "every other friday".
-  const otherDay = (m) =>
-    /(?:^|\s)(?:after|day\s+before|(?:every|each)(?:\s+other)?)\s+[([]?$/i.test(text.slice(0, m.index) + m[1]);
+  const otherDay = (m) => /(?:^|\s)(?:after|day\s+before|(?:every|each)(?:\s+other)?)\s+[([]?$/i.test(nearBefore(m));
   // One end of a span, a choice or a list: "from monday to friday", "monday or tuesday", "5 to 6 march".
+  // A bare number counts as the other end only beside a date that starts or ends with a number.
+  const spanBefore = new RegExp(`(?:^|\\s)(?:${DATE_BEHIND}\\s+${SPAN}|${DAY_NAME},)\\s+[([]?$`, 'i');
+  const numberBefore = new RegExp(`(?:^|\\s)\\d{1,2}(?:st|nd|rd|th)?\\s+${SPAN}\\s+[([]?$`, 'i');
+  const repeat = '(?:(?:every|each)\\s+(?:other\\s+)?)?';
+  const spanAfter = new RegExp(`^[)\\]]?\\s+${SPAN}\\s+${repeat}${DATE_AHEAD}`, 'i');
+  const numberAfter = new RegExp(`^\\s+${SPAN}\\s+\\d{1,2}(?:st|nd|rd|th)?(?![\\d/:])(?!${countsWord()})`, 'i');
+  const listAfter = new RegExp(`^,\\s*${DATE_AHEAD}`, 'i');
   const inSpan = (m) => {
-    const before = text.slice(0, m.index) + m[1];
-    const after = text.slice(m.index + m[0].length);
+    const before = nearBefore(m);
+    const after = nearAfter(m);
+    const date = m[0].slice(m[1].length);
     return (
       /(?:^|\s)(?:from|between)\s+[([]?$/i.test(before) ||
-      new RegExp(`(?:^|\\s)(?:${DAYISH}\\S*\\s+${SPAN}|${DAYWORD},)\\s+[([]?$`, 'i').test(before) ||
-      new RegExp(`^[)\\]]?\\s+${SPAN}\\s+(?:(?:every|each)\\s+(?:other\\s+)?)?${DAYISH}`, 'i').test(after) ||
-      (/[a-z]$/i.test(m[0]) && new RegExp(`^,\\s*${DAYWORD}`, 'i').test(after))
+      spanBefore.test(before) ||
+      (/^\d/.test(date) && numberBefore.test(before)) ||
+      spanAfter.test(after) ||
+      (/\d$/.test(date) && numberAfter.test(after)) ||
+      (/[a-z]$/i.test(date) && listAfter.test(after))
     );
   };
   // A date passed over that way leaves the day open, so a time of day picks none either.
