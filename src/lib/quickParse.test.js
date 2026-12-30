@@ -488,3 +488,32 @@ describe('parseQuickTask: a date word inside a longer phrase', () => {
     expect(on('Gym every monday, start tomorrow')).toMatchObject({ title: 'Gym every monday, start', dueDate: '2026-12-31' });
   });
 });
+
+describe('parseQuickTask: the marks around what was taken out', () => {
+  // Wednesday 30 December 2026, mid-morning.
+  const on = (text) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 30, 10, 0));
+    try {
+      return parseQuickTask(text);
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('takes the comma that only set off a date, tag or priority with it', () => {
+    expect(on('Buy milk, tomorrow.')).toMatchObject({ title: 'Buy milk.', dueDate: '2026-12-31' });
+    expect(on('Call Bob #work, today')).toMatchObject({ title: 'Call Bob', dueDate: '2026-12-30', tags: ['work'] });
+    expect(on('Fix bug, p1')).toMatchObject({ title: 'Fix bug', priority: 'high' });
+    expect(on('Call Bob #work.')).toMatchObject({ title: 'Call Bob.', tags: ['work'] });
+    expect(on('#work, call Bob')).toMatchObject({ title: 'call Bob', tags: ['work'] });
+    expect(on('Call Bob #work, then rest')).toMatchObject({ title: 'Call Bob, then rest', tags: ['work'] });
+    expect(on('Buy milk, tomorrow, then rest')).toMatchObject({ title: 'Buy milk, then rest', dueDate: '2026-12-31' });
+  });
+
+  it('leaves commas between words as they are', () => {
+    expect(on('Buy milk, eggs, bread tomorrow')).toMatchObject({ title: 'Buy milk, eggs, bread', dueDate: '2026-12-31' });
+    expect(on('Buy milk, eggs, tomorrow')).toMatchObject({ title: 'Buy milk, eggs', dueDate: '2026-12-31' });
+    expect(on('Well, call Bob tomorrow')).toMatchObject({ title: 'Well, call Bob', dueDate: '2026-12-31' });
+  });
+});

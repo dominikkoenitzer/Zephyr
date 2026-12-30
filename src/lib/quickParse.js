@@ -63,6 +63,20 @@ const nextWeekday = (targetDow, allowToday = false) => {
 const collapse = (text) => text.replace(/\s{2,}/g, ' ').trim();
 
 /**
+ * Joins the text on both sides of what was taken out. A mark after it closes up
+ * to the word before, or goes at the start of the line, and a comma that only
+ * set it off goes with it: "milk, tomorrow." becomes "milk.".
+ */
+const closeUp = (before, after) => {
+  if (/^[)\],.;:!?]/.test(after)) {
+    before = before.replace(/\s+$/, '');
+    if (!before.trim()) after = after.replace(/^[,.;:!?]+/, '');
+  }
+  if (/,\s*$/.test(before) && /^\s*(?:[,.;:!?]|$)/.test(after)) before = before.replace(/,\s*$/, '');
+  return before + after;
+};
+
+/**
  * The date, or null when the day does not exist in that month: `new Date`
  * rolls 2/30 over to 2 March and 25/12 to a January two years on.
  */
@@ -101,24 +115,28 @@ export function parseQuickTask(input) {
   }
 
   let text = ` ${input} `;
+  // Takes out every match `take` accepts, read first to last, cut last to first so the earlier places hold.
+  const takeOut = (re, take) => {
+    for (const m of [...text.matchAll(re)].filter(take).reverse()) {
+      const start = m.index + m[1].length;
+      text = closeUp(text.slice(0, start), text.slice(m.index + m[0].length));
+    }
+  };
 
   // 1) Tags: #tag (letters, digits, dash, underscore)
-  text = text.replace(/(^|\s)#([\p{L}\p{M}\d_-]+)/gu, (_, lead, tag) => {
-    const clean = tag.toLowerCase();
+  takeOut(/(^|\s)#([\p{L}\p{M}\d_-]+)/gu, (m) => {
+    const clean = m[2].toLowerCase();
     if (!result.tags.includes(clean)) result.tags.push(clean);
-    return lead;
+    return true;
   });
 
   // 2) Priority: !high / !h / !1 (etc.) as a standalone token. p1 / p2 / p3 only
   // at the end, before at most a time: "read p1 of the contract" is about page 1.
   const takePriority = () => {
-    text = text.replace(new RegExp(`(^|\\s)(![a-z0-9]+|p[123](?=(?:\\s+(?:![a-z0-9]+|p[123]))*(?:\\s+${TIME})?\\s*$))(?=\\s|$)`, 'gi'), (match, lead, token) => {
-      const mapped = PRIORITY_MAP[token.toLowerCase()];
-      if (mapped) {
-        result.priority = mapped;
-        return lead;
-      }
-      return match;
+    takeOut(new RegExp(`(^|\\s)(![a-z0-9]+|p[123](?=(?:\\s+(?:![a-z0-9]+|p[123]))*(?:\\s+${TIME})?\\s*$))(?=\\s|$)`, 'gi'), (m) => {
+      const mapped = PRIORITY_MAP[m[2].toLowerCase()];
+      if (mapped) result.priority = mapped;
+      return Boolean(mapped);
     });
   };
   takePriority();
@@ -247,12 +265,7 @@ export function parseQuickTask(input) {
           before = before.replace(/\s+$/, '');
           after = after.replace(/^\s+/, '');
         }
-        // A mark after the date closes up to the word before, or goes at the start of the line.
-        if (/^[)\],.;:!?]/.test(after)) {
-          before = before.replace(/\s+$/, '');
-          if (!before.trim()) after = after.replace(/^[,.;:!?]+/, '');
-        }
-        text = before + after;
+        text = closeUp(before, after);
         break;
       }
     }
