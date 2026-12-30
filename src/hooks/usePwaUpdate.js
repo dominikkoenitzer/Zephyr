@@ -18,6 +18,9 @@ import { registerSW } from 'virtual:pwa-register';
 export function usePwaUpdate() {
   useEffect(() => {
     let updateSW;
+    // Whether Reload was pressed in this tab, and whether the new worker already controls it.
+    let pressed = false;
+    let takenOver = false;
 
     const showUpdate = () => {
       toast('A new version of Zephyr is ready', {
@@ -25,19 +28,38 @@ export function usePwaUpdate() {
         duration: Infinity,
         action: {
           label: 'Reload',
-          // `true` tells the waiting worker to take over, then reloads.
-          onClick: () => updateSW?.(true),
+          // `true` tells the waiting worker to take over; this tab reloads once it has.
+          onClick: () => {
+            pressed = true;
+            if (takenOver) window.location.reload();
+            else updateSW?.(true);
+          },
         },
         cancel: { label: 'Later', onClick: () => {} },
       });
     };
 
+    // A press in one tab hands every tab to the new worker; only the tab that pressed reloads.
+    const onNeedReload = () => {
+      takenOver = true;
+      if (pressed) window.location.reload();
+    };
+
+    // The new worker no longer holds this build's page files, so a page asked for afterwards loads the new version.
+    const onMissingFile = (event) => {
+      if (!takenOver) return;
+      event.preventDefault();
+      window.location.reload();
+    };
+    window.addEventListener('vite:preloadError', onMissingFile);
+
     try {
-      updateSW = registerSW({ immediate: true, onNeedRefresh: showUpdate });
+      updateSW = registerSW({ immediate: true, onNeedRefresh: showUpdate, onNeedReload });
     } catch (error) {
       // A failed registration must never take the app down with it.
       console.error('Service worker registration failed:', error);
     }
+    return () => window.removeEventListener('vite:preloadError', onMissingFile);
   }, []);
 }
 
