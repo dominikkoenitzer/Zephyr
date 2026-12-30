@@ -366,8 +366,19 @@ class NotificationService {
     } finally {
       const { list, added } = this.pass;
       this.pass = null;
-      if (added.length && !this.saveNotifications(list)) added.forEach((key) => key && this.unsaved.add(key));
+      if (added.length && !this.saveNotifications(list)) this.saveOneByOne(list, added);
     }
+  }
+
+  /** A refused write of the whole pass falls back to one reminder at a time, so those that fit are still kept. */
+  saveOneByOne(list, added) {
+    const kept = list.slice(added.length);
+    list.slice(0, added.length).reverse().forEach((notification) => {
+      kept.unshift(notification);
+      if (this.saveNotifications(kept)) return;
+      kept.shift();
+      if (notification.dedupeKey) this.unsaved.add(notification.dedupeKey);
+    });
   }
 
   /** One reminder for each due task, added to the list of the check under way. */

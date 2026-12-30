@@ -82,8 +82,27 @@ describe('notificationService: one check, one write', () => {
     };
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     notificationService.checkTaskDueDates();
+    const refused = quiet.mock.calls.length;
     notificationService.checkTaskDueDates();
     expect(notificationService.playNotificationSound).toHaveBeenCalledTimes(3);
-    expect(quiet).toHaveBeenCalledTimes(1);
+    // The second check tries no write at all.
+    expect(refused).toBeGreaterThan(0);
+    expect(quiet).toHaveBeenCalledTimes(refused);
+  });
+
+  it('keeps the reminders that fit when storage takes only some of a check', () => {
+    // Another day of its own, for the same reason as above.
+    vi.setSystemTime(new Date(2026, 2, 1, 9, 0, 0));
+    localStorageService.saveTasks(overdueTasks(3));
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'zephyr_notifications' && JSON.parse(value).length > 2) throw new DOMException('full', 'QuotaExceededError');
+      return realSetItem.call(this, key, value);
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    notificationService.checkTaskDueDates();
+    expect(notificationService.getNotifications().map((n) => n.metadata.taskId)).toEqual(['t1', 't0']);
+    notificationService.checkTaskDueDates();
+    expect(notificationService.getNotifications()).toHaveLength(2);
+    expect(notificationService.playNotificationSound).toHaveBeenCalledTimes(3);
   });
 });
