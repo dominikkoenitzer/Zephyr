@@ -76,6 +76,8 @@ function TopBar({ onSearchClick }) {
     // so a keyboard user lands where they opened it. An Escape a dialog on top already took is not the panel's.
     const handleEscape = (event) => {
       if (event.key !== 'Escape' || event.defaultPrevented || isComposing(event)) return;
+      // An inert panel sits under a layer on top, the full-screen timer, which takes this Escape itself.
+      if (notificationContainerRef.current?.closest('[inert]')) return;
       setShowNotifications(false);
       bellRef.current?.focus();
     };
