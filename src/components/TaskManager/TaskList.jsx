@@ -197,7 +197,10 @@ const TaskList = () => {
     const updates = Object.fromEntries(
       Object.entries(fields(editingTask)).filter(([key, value]) => value !== opened[key])
     );
-    const saved = localStorageService.updateTask(editingTask.id, updates, editOriginal);
+    let saved = localStorageService.updateTask(editingTask.id, updates, editOriginal);
+    const gone = !saved && !stillStored(editingTask.id);
+    // Deleted in another tab while open: Save puts it back with the edit rather than dropping what was typed.
+    if (gone) saved = localStorageService.addTask({ ...(editOriginal || editingTask), ...updates });
     if (saved) {
       // A row drawn in another group, or no longer shown, takes the editor's opener with it.
       const before = tasks.find((t) => t.id === saved.id);
@@ -205,7 +208,7 @@ const TaskList = () => {
         focusAfterEditRef.current = { next: placeOf(saved) ? saved : rowAfter(saved.id) };
       }
       setEditingTask(null);
-    } else if (stillStored(editingTask.id)) {
+    } else {
       warnStorageFull();
     }
   };

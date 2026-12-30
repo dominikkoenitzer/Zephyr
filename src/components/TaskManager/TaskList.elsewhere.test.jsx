@@ -95,4 +95,21 @@ describe('the task editor when the task changed in another tab', () => {
       { id: 'task-b', title: 'Order more paper', description: 'A4, white, 500 sheets', priority: 'high', dueDate: null, completed: false },
     ]);
   });
+
+  it('saves the edit and puts the task back when it was deleted in another tab', () => {
+    localStorageService.saveTasks([task('task-a', 'Send the invoice'), task('task-b', 'Order paper')]);
+    openList();
+    act(() => button('Edit "Order paper"').click());
+
+    act(() => { localStorageService.deleteTask('task-b'); });
+    type(document.getElementById('edit-task-description'), 'A4, white');
+    save();
+
+    expect(stored()).toEqual([
+      pick(task('task-a', 'Send the invoice')),
+      { ...pick(task('task-b', 'Order paper')), description: 'A4, white' },
+    ]);
+    expect(document.getElementById('edit-task-title')).toBeNull();
+    expect(localStorageService.getClearedTasks()).toEqual([]);
+  });
 });
