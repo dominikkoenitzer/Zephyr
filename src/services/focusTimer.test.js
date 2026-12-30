@@ -305,3 +305,26 @@ describe('a preset edited during a session whose break then ran out unseen', () 
     expect(localStorageService.getTimerState()).toMatchObject({ isBreak: false, isRunning: false, timeLeft: 3000, sessionTotal: 3000 });
   });
 });
+
+describe('an expired phase finished from the saved timer alone', () => {
+  const saved = { workTime: 1500, breakTime: 300, longBreakTime: 900 };
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 8, 30, 9, 0));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['short', 1, 0, 300],
+    ['long', 4, 3, 900],
+  ])('gives the %s break after round %s the length saved with the running timer, not the edited preset', (_kind, _round, done, length) => {
+    localStorageService.saveSettings({ autoStartBreaks: false, autoStartFocus: false });
+    localStorageService.saveTimerState({ timeLeft: 1500, isRunning: true, isBreak: false, pomodorosCompleted: done, ...saved, sessionTotal: 1500 });
+    localStorage.setItem('focusTimerPresets', JSON.stringify([{ id: 'pomodoro', shortBreak: 600, longBreak: 1800 }]));
+    vi.setSystemTime(new Date(2026, 8, 30, 9, 26));
+    expect(finishExpiredPhase()).toBe(true);
+    expect(localStorageService.getTimerState()).toMatchObject({ isBreak: true, timeLeft: length, sessionTotal: length });
+  });
+});
