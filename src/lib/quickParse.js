@@ -21,6 +21,19 @@ const SHORT_DAY = `(?:${Object.keys(WEEKDAY_ALIASES).join('|')})`;
 const TIME = '(?:at\\s+)?(?:\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)|\\d{1,2}:[0-5]\\d)';
 // Units that follow an amount like "1/2".
 const UNIT = '(?:kg|g|l|ml|cups?|tsp|tbsp|lb|oz|m|km|cm|mm|inch|inches|ft|h|min|x)';
+// Words that may follow a date and start a new part of the sentence: "12/25 in Rome", "jan 8 friday".
+const JOIN = `(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|till|about|around|via|when|while|if|but|so|next|${WEEKDAYS.join('|')}|mon|tues?|wed|thu(?:rs?)?|fri|sat|today|tonight|tomorrow|tmrw|tmr)`;
+// A number with any other word after it counts that word: "1/2 kg", "1/2 price shoes", "may 2 people".
+// Letters only, Latin, Greek and Cyrillic: a sign or an emoji after the number is no word.
+const countsWord = (free = JOIN) => `\\s+(?!(?:${free})(?![a-z]))[a-z\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff]`;
+// A word that can start a date, and the words that join two of them into a span or a choice.
+const DAY_NAME = `(?:${WEEKDAYS.join('|')}|${SHORT_DAY}|today|tonight|tomorrow|tmrw|tmr)(?![a-z])`;
+// A date that starts here: "friday", "next week", "aug 29", "6 march", "12/26"; not "today's" or "sat nav".
+const DAY_AHEAD = `(?:(?:${WEEKDAYS.join('|')}|today|tonight|tomorrow|tmrw|tmr)(?![a-z'\u2019])|${SHORT_DAY}(?![a-z'\u2019])(?!\\s+[a-z]))`;
+const DATE_AHEAD = `(?:(?:next\\s+)?${DAY_AHEAD}|next\\s+week(?![a-z])|${MONTH_WORD}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?![\\d/:a-z])|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_WORD}(?![a-z])|\\d{1,2}\\/\\d{1,2}(?![\\d/:])|\\d{4}-\\d{2}-\\d{2})`;
+// A date that ends here: "monday", "next week", "aug 25", "6 march", "12/25".
+const DATE_BEHIND = `(?:${DAY_NAME}|week(?![a-z])|${MONTH_WORD}(?![a-z])|${MONTH_WORD}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|\\d{4}-\\d{2}-\\d{2})`;
+const SPAN = '(?:to|or|and|through|thru|till|until|-|\u2013)';
 // A date may stand in brackets or before a mark: "(tomorrow)", "friday:".
 const LEAD = '((?:^|\\s)[(\\[]?)';
 const END = '(?=[)\\],.;:!?]*(?:\\s|$))';
@@ -55,6 +68,23 @@ const nextWeekday = (targetDow, allowToday = false) => {
 };
 
 const collapse = (text) => text.replace(/\s{2,}/g, ' ').trim();
+
+// Noncharacters, kept for inside use: one the line does not hold marks where something was taken out.
+const CUTS = Array.from({ length: 32 }, (_, i) => String.fromCharCode(0xfdd0 + i));
+
+/**
+ * Joins the text on both sides of each `cut`, all in one pass. A comma that only
+ * set off what was taken goes with it ("milk, tomorrow." becomes "milk."), and a
+ * mark after it closes up to the word before, or goes at the start of the line.
+ */
+const closeUp = (text, cut) => {
+  const run = `[\\s${cut}]`;
+  return text
+    .replace(new RegExp(`,(?=(${run}*))\\1(?=[,.;:!?]|$)`, 'g'), (m) => (m.includes(cut) ? m.slice(m.lastIndexOf(cut) + 1) : m))
+    .replace(new RegExp(`^(?:${run}*${cut}[,.;:!?]+)+`), '')
+    .replace(new RegExp(`(?<!${run})${run}*${cut}(?=[)\\],.;:!?])`, 'g'), '')
+    .replaceAll(cut, '');
+};
 
 /**
  * The date, or null when the day does not exist in that month: `new Date`
@@ -95,23 +125,56 @@ export function parseQuickTask(input) {
   }
 
   let text = ` ${input} `;
+  const cut = CUTS.find((c) => !input.includes(c)) ?? CUTS[0];
+  // Takes out every match `take` accepts, read first to last, and tidies the marks around them.
+  const takeOut = (re, take) => {
+    const cuts = new Set([...text.matchAll(re)].filter(take).map((m) => m.index));
+    if (!cuts.size) return;
+    text = closeUp(text.replace(re, (match, lead, ...rest) => (cuts.has(rest.find((a) => typeof a === 'number')) ? lead + cut : match)), cut);
+  };
 
   // 1) Tags: #tag (letters, digits, dash, underscore)
-  text = text.replace(/(^|\s)#([\p{L}\p{M}\d_-]+)/gu, (_, lead, tag) => {
-    const clean = tag.toLowerCase();
+  takeOut(/(^|\s)#([\p{L}\p{M}\d_-]+)/gu, (m) => {
+    const clean = m[2].toLowerCase();
     if (!result.tags.includes(clean)) result.tags.push(clean);
-    return lead;
+    return true;
   });
 
-  // 2) Priority: !high / !h / !1 / p1 (etc.) as a standalone token
-  text = text.replace(/(^|\s)(![a-z0-9]+|p[123])(?=\s|$)/gi, (match, lead, token) => {
-    const mapped = PRIORITY_MAP[token.toLowerCase()];
-    if (mapped) {
-      result.priority = mapped;
-      return lead;
-    }
-    return match;
-  });
+  // 2) Priority: !high / !h / !1 (etc.) as a standalone token. p1 / p2 / p3 only
+  // at the end, before at most a time and a closing mark, or as the first word: "p1 call Bob".
+  // "read p1 of the contract" is about page 1.
+  const lastWords = new RegExp(`^(?:\\s+(?:![a-z0-9]+|p[123]))*(?:\\s+${TIME})?[.!?]*\\s*$`, 'i');
+  // Each p1 passed over the first time, marked once a later token is taken: the second time it
+  // still goes, but leaves the priority alone, so "ship p1 tomorrow !low" stays low.
+  const outranked = [];
+  const takePriority = (again = false) => {
+    let k = 0;
+    // Whether only priority tokens, a time and closing marks follow each token, worked out from the last one back.
+    let atEnd = null;
+    const endsLine = (all) => {
+      const ends = [];
+      for (let i = all.length - 1; i >= 0; i -= 1) {
+        const from = all[i].index + all[i][0].length;
+        ends[i] = i === all.length - 1 ? lastWords.test(text.slice(from)) : !text.slice(from, all[i + 1].index).trim() && ends[i + 1];
+      }
+      return ends;
+    };
+    takeOut(/(^|\s)(![a-z0-9]+(?=\s|$)|p[123](?=[.!?]*(?:\s|$)))/gi, (m, i, all) => {
+      atEnd ??= endsLine(all);
+      const mapped = PRIORITY_MAP[m[2].toLowerCase()];
+      if (!mapped) return false;
+      const isP = m[2][0] !== '!';
+      const beaten = isP && again && outranked[k++];
+      if (isP && !atEnd[i] && (text.slice(0, m.index).trim() || /^\s+of\s/i.test(text.slice(m.index + m[0].length, m.index + m[0].length + 9)))) {
+        if (!again) outranked.push(false);
+        return false;
+      }
+      if (!again) outranked.fill(true);
+      if (!beaten) result.priority = mapped;
+      return true;
+    });
+  };
+  takePriority();
 
   // 3) Due date. First match wins, so patterns run most to least specific.
   const today = startOfToday();
@@ -135,9 +198,10 @@ export function parseQuickTask(input) {
     { re: new RegExp(`${LEAD}(\\d{4})-(\\d{2})-(\\d{2})${END}`), run: (m) => realDate(Number(m[2]), Number(m[3]) - 1, Number(m[4])) },
     // M/D or M/D/YYYY
     {
-      // Without a year, "1/2 kg" is an amount, not the 2nd of January. A year
-      // has two digits or four; "1/2/202" is not a date.
-      re: new RegExp(`(^|\\s)(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{4}|\\d{2})|(?!\\s+${UNIT}${END}))(?=\\s|$)`, 'i'),
+      // Without a year, "1/2 kg" and "1/2 price" are amounts, not the 2nd of January. A day past
+      // the 12th ("12/25 party") or one a weekday leads ("friday 1/8 dinner") is still a date.
+      // A year has two digits or four; "1/2/202" is not a date.
+      re: new RegExp(`(^|\\s)(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{4}|\\d{2})|(?!\\s+${UNIT}${END})(?:(?<=\\/(?:1[3-9]|[23]\\d))|(?<=(?:^|\\s)${DAY_NAME},?\\s+\\d{1,2}\\/\\d{1,2})|(?!${countsWord()})))(?=\\s|$)`, 'i'),
       run: (m) => {
         const month = Number(m[2]) - 1;
         const day = Number(m[3]);
@@ -148,8 +212,9 @@ export function parseQuickTask(input) {
     },
     // Month name + day: "aug 5", "august 5th", "dec 5 2027", "october 5, 2027".
     // A number with a unit after it is an amount: "march 3 km"; "dec 20 x 2" is still a date.
+    // "may" and "march" are words too, so there any word after the number counts: "may 2 people".
     {
-      re: new RegExp(`${LEAD}(${MONTH_WORD})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\s+(?!x\\s)${UNIT}${END})${YEAR}${END}`, 'i'),
+      re: new RegExp(`${LEAD}(${MONTH_WORD})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th|(?!\\s+(?!x\\s)${UNIT}${END})(?:(?<!(?:may|march)\\.?\\s+\\d{1,2})|(?!${countsWord(`${JOIN}|x(?=\\s)`)})))${YEAR}${END}`, 'i'),
       run: (m) => monthDay(m[2], m[3], m[4]),
     },
     // Day + month name: "5 oct", "5th october", "5 oct 2027", the way most of the world writes it
@@ -178,10 +243,12 @@ export function parseQuickTask(input) {
       run: (m) => nextWeekday(WEEKDAYS.indexOf(m[2].toLowerCase())),
     },
     // Short weekday: "fri" only after a date word ("on fri", "this fri") or at
-    // the end, before at most a time. "buy sun cream" is about sun cream.
+    // the end, before at most a time. "buy sun cream" is about sun cream, and
+    // "sun" is a word too, so at the end it needs a date word or a time beside it.
+    // None of the three is a day after "the": "study for the SAT".
     {
       re: new RegExp(
-        `${LEAD}(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))${END}`,
+        `${LEAD}(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(?!(?:sun|wed|sat)(?![a-z])(?<=\\bthe\\s+...))(?!sun(?![a-z])(?!\\s+${TIME}\\s*$)(?<!\\s${TIME}\\s+...))(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))${END}`,
         'i'
       ),
       run: (m) => nextWeekday(WEEKDAY_ALIASES[(m[2] || m[3]).toLowerCase()]),
@@ -190,12 +257,52 @@ export function parseQuickTask(input) {
     { re: new RegExp(`${LEAD}(tomorrow|tmrw|tmr)${END}`, 'i'), run: () => addDays(today, 1) },
   ];
 
+  // The words just before and after a match; a short stretch, so a long pasted line stays quick.
+  const textBefore = (m) => {
+    const from = Math.max(0, m.index - 60);
+    return from ? text.slice(from, m.index).replace(/^\S+/, '') : text.slice(0, m.index);
+  };
+  const nearBefore = (m) => textBefore(m) + m[1];
+  const nearAfter = (m) => text.slice(m.index + m[0].length, m.index + m[0].length + 60);
   // An opening bracket counts only with its closing one right after the date: "(tomorrow)".
   const wrapped = (m) =>
-    (/[([]/.test(m[1]) || /[([](?:by|on|due|until)\s*$/i.test(text.slice(0, m.index))) === /^[)\]]/.test(text.slice(m.index + m[0].length));
+    (/[([]/.test(m[1]) || /[([](?:by|on|due|until)\s*$/i.test(textBefore(m))) === /^[)\]]/.test(nearAfter(m));
+  // A date after "after" or "the day before" names some other day: "the day after tomorrow".
+  // After "every" or "each" it is a repeat, and tasks do not repeat: "every other friday".
+  const otherDay = (m) => /(?:^|\s)(?:after|day\s+before|(?:every|each)(?:\s+other)?)\s+[([]?$/i.test(nearBefore(m));
+  // One end of a span, a choice or a list: "from monday to friday", "monday or tuesday", "5 to 6 march".
+  // A bare number counts as the other end only beside a date that starts or ends with a number,
+  // standing alone ("5 to 6 march", "aug 25 and 26"): "until 9pm", "- 10k" and "sprint 3 - 12/25" are no spans.
+  const spanBefore = new RegExp(`(?:^|\\s)(?:${DATE_BEHIND}\\s+${SPAN}|${DAY_NAME},)\\s+[([]?$`, 'i');
+  const numberBefore = new RegExp(`(?:^|\\s)\\d{1,2}(?:st|nd|rd|th)?\\s+(?:to|or|and|through|thru|till|until)\\s+[([]?$`, 'i');
+  const repeat = '(?:(?:every|each)\\s+(?:other\\s+)?)?';
+  const spanAfter = new RegExp(`^[)\\]]?\\s+${SPAN}\\s+${repeat}${DATE_AHEAD}`, 'i');
+  const numberAfter = new RegExp(`^\\s+${SPAN}\\s+\\d{1,2}(?:st|nd|rd|th)?(?=[)\\],.;!?]*(?:\\s|$))(?!${countsWord()})`, 'i');
+  const listAfter = new RegExp(`^,\\s*${DATE_AHEAD}`, 'i');
+  const inSpan = (m) => {
+    const before = nearBefore(m);
+    const after = nearAfter(m);
+    const date = m[0].slice(m[1].length);
+    return (
+      /(?:^|\s)(?:from|between)\s+[([]?$/i.test(before) ||
+      spanBefore.test(before) ||
+      (/^\d{1,2}(?:st|nd|rd|th)?\s+[a-z]/i.test(date) && numberBefore.test(before)) ||
+      spanAfter.test(after) ||
+      (/\d$/.test(date) && numberAfter.test(after)) ||
+      (/[a-z]$/i.test(date) && listAfter.test(after))
+    );
+  };
+  // A date passed over that way leaves the day open, so a time of day picks none either.
+  let passedOver = false;
+  const counts = (m) => {
+    if (!wrapped(m)) return false;
+    if (!otherDay(m) && !inSpan(m)) return true;
+    passedOver = true;
+    return false;
+  };
   for (const rule of dateRules) {
     // "(friday or saturday) on monday": a half bracket is passed over, the date after it still counts.
-    const match = [...text.matchAll(new RegExp(rule.re, 'gi'))].find(wrapped);
+    const match = [...text.matchAll(new RegExp(rule.re, 'gi'))].find(counts);
     if (match) {
       const date = rule.run(match);
       if (date && !Number.isNaN(date.getTime())) {
@@ -213,21 +320,23 @@ export function parseQuickTask(input) {
           before = before.replace(/\s+$/, '');
           after = after.replace(/^\s+/, '');
         }
-        // A mark after the date closes up to the word before, or goes at the start of the line.
-        if (/^[)\],.;:!?]/.test(after)) {
-          before = before.replace(/\s+$/, '');
-          if (!before.trim()) after = after.replace(/^[,.;:!?]+/, '');
-        }
-        text = before + after;
+        text = closeUp(before + cut + after, cut);
         break;
       }
     }
   }
 
+  // A p1 that stood before the date is at the end now: "ship p1 tomorrow".
+  takePriority(true);
+
   // 4) A time of day with no date: today while it is still ahead, otherwise
   // tomorrow. It stays in the title, since the task has nowhere else to keep
   // it. A bare "at 9" says neither am nor pm, so it picks no day.
-  if (!result.dueDate) {
+  // A "sun", "wed" or "sat" left at the end may still mean that day, so the time after it picks none.
+  const maybeDay = new RegExp(`(?:^|\\s)(?:sun|wed|sat)\\s+${TIME}\\s*$`, 'i');
+  // Nor does it after a month and day or an M/D left in the title: "12/25 email Sam at 3pm".
+  const maybeDate = new RegExp(`(?:^|\\s)(?:\\d{1,2}\\/\\d{1,2}|${MONTH_WORD}\\.?\\s+\\d{1,2})(?![\\d/:])`, 'i');
+  if (!result.dueDate && !passedOver && !maybeDay.test(text) && !maybeDate.test(text)) {
     const minutes = timeOfDay(text);
     if (minutes !== null) {
       const now = new Date();
