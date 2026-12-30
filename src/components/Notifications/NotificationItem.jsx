@@ -1,6 +1,6 @@
 import { FileText, CheckSquare, Timer, X } from 'lucide-react';
 import { Button } from '../ui/button';
-import { cn } from '../../lib/utils';
+import { cn, ignoreHeldEnter } from '../../lib/utils';
 
 const NOTIFICATION_ICONS = {
   task: CheckSquare,
@@ -95,6 +95,7 @@ const NotificationItem = ({ notification, onRead, onDelete, onClick }) => {
         size="icon"
         aria-label={`Delete notification: ${notification.title}`}
         data-notification-delete=""
+        onKeyDown={ignoreHeldEnter}
         className="h-6 w-6 sm:h-7 sm:w-7 opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity shrink-0"
         onClick={(e) => {
           e.stopPropagation();
