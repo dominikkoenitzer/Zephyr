@@ -43,14 +43,14 @@ function Help() {
     },
     {
       question: "Can I customize timer durations?",
-      answer: "Yes. Zephyr ships presets for Pomodoro, Short Focus, Deep Work and Meditation, and you can add your own with whatever work, short break and long break durations you want. On the Focus page, pick a preset from the Presets card; hover one to edit it, or press New to add another.",
+      answer: "Yes. Zephyr ships presets for Pomodoro, Short Focus, Deep Work and Meditation, and you can add your own with whatever work, short break and long break durations you want. On the Focus page, pick a preset from the Presets card; the pencil beside it edits it, and New adds another.",
       icon: Settings,
       iconColor: "text-primary-strong",
       bgColor: "bg-primary/10"
     },
     {
       question: "Can I drive Zephyr from the keyboard?",
-      answer: "Almost entirely. Ctrl+K (Cmd+K on a Mac) opens the command palette, which searches your tasks and runs any command: new task, start a focus session, switch theme, export a backup. Single keys work whenever you are not typing in a field. N adds a task, T switches theme, G then T or F jumps between pages, and ? opens the full list below.",
+      answer: "Almost entirely. Ctrl+K (Cmd+K on a Mac) opens the command palette, which searches your tasks and runs any command: new task, start a focus session, switch theme, export a backup. Single keys work whenever you are not typing in a field. N adds a task, T switches theme, G then T or F jumps between pages, and ? opens the full list.",
       icon: Command,
       iconColor: "text-primary-strong",
       bgColor: "bg-primary/10"

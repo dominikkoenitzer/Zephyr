@@ -304,10 +304,10 @@ const PomodoroTimer = () => {
                     </button>
 
                     <span className="relative shrink-0">
-                      <span className="block rounded-full bg-card px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-foreground transition-opacity sm:group-hover/preset:opacity-0 sm:group-focus-within/preset:opacity-0">
+                      <span className="block rounded-full bg-card px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-foreground transition-opacity sm:group-hover/preset:opacity-0 sm:[@media(hover:hover)]:group-focus-within/preset:opacity-0">
                         {Math.floor(preset.workTime / 60)} min
                       </span>
-                      <span className="pointer-events-none absolute -top-1.5 right-0 hidden items-center gap-1 opacity-0 transition-opacity sm:flex sm:group-hover/preset:pointer-events-auto sm:group-hover/preset:opacity-100 sm:group-focus-within/preset:pointer-events-auto sm:group-focus-within/preset:opacity-100">
+                      <span className="pointer-events-none absolute -top-1.5 right-0 hidden items-center gap-1 opacity-0 transition-opacity sm:[@media(hover:hover)]:flex sm:group-hover/preset:pointer-events-auto sm:group-hover/preset:opacity-100 sm:group-focus-within/preset:pointer-events-auto sm:group-focus-within/preset:opacity-100">
                         <button
                           type="button"
                           aria-label={`Edit ${preset.name}`}
@@ -334,8 +334,8 @@ const PomodoroTimer = () => {
                       </span>
                     </span>
 
-                    {/* Phones never hover, so the row's actions are always there. */}
-                    <span className="flex items-center gap-1 sm:hidden">
+                    {/* Phones and tablets never hover, so the row's actions are always there. */}
+                    <span className="flex items-center gap-1 sm:[@media(hover:hover)]:hidden">
                       <button
                         type="button"
                         aria-label={`Edit ${preset.name}`}
