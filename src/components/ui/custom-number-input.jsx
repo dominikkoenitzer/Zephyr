@@ -28,42 +28,44 @@ const CustomNumberInput = React.forwardRef(({
     setDisplayValue(value || min)
   }, [value, min])
 
+  // Whole minutes only: a separator, a sign or an empty field is not a number yet.
+  const isWhole = (text) => /^\d+$/.test(String(text))
+  // What the field held when focus came in, put back when it is left without a whole number.
+  const heldOnFocus = React.useRef(null)
+  const current = isWhole(displayValue) ? Number(displayValue) : (value || min)
+
   const handleIncrement = () => {
-    const newValue = Math.min((displayValue || min) + step, max)
+    const newValue = Math.min(current + step, max)
     setDisplayValue(newValue)
     onChange?.({ target: { value: newValue } })
   }
 
   const handleDecrement = () => {
-    const newValue = Math.max((displayValue || min) - step, min)
+    const newValue = Math.max(current - step, min)
     setDisplayValue(newValue)
     onChange?.({ target: { value: newValue } })
   }
 
   const handleInputChange = (e) => {
     const inputValue = e.target.value
-    if (inputValue === '') {
-      setDisplayValue('')
-      return
-    }
-    const numValue = parseInt(inputValue)
-    if (!isNaN(numValue)) {
-      const clampedValue = Math.max(min, Math.min(numValue, max))
-      setDisplayValue(clampedValue)
-      onChange?.({ target: { value: clampedValue } })
-    }
+    // The text stays as typed, so a refused key is seen and never joins the digits around it.
+    setDisplayValue(inputValue)
+    if (!isWhole(inputValue) || Number(inputValue) < min) return
+    const clampedValue = Math.min(Number(inputValue), max)
+    setDisplayValue(clampedValue)
+    onChange?.({ target: { value: clampedValue } })
   }
 
   const handleBlur = () => {
-    if (displayValue === '' || displayValue < min) {
-      const clampedValue = min
+    if (isWhole(displayValue)) {
+      const clampedValue = Math.max(min, Math.min(Number(displayValue), max))
       setDisplayValue(clampedValue)
-      onChange?.({ target: { value: clampedValue } })
-    } else if (displayValue > max) {
-      const clampedValue = max
-      setDisplayValue(clampedValue)
-      onChange?.({ target: { value: clampedValue } })
+      if (clampedValue !== Number(displayValue)) onChange?.({ target: { value: clampedValue } })
+      return
     }
+    const heldValue = heldOnFocus.current ?? (value || min)
+    setDisplayValue(heldValue)
+    if (heldValue !== value) onChange?.({ target: { value: heldValue } })
   }
 
   return (
@@ -87,7 +89,9 @@ const CustomNumberInput = React.forwardRef(({
           ref={ref}
           value={displayValue}
           onChange={handleInputChange}
+          onFocus={() => { heldOnFocus.current = value || min }}
           onBlur={handleBlur}
+          aria-invalid={!isWhole(displayValue) || Number(displayValue) < min || undefined}
           className={cn(
             "flex h-11 w-full rounded-2xl border-0 bg-accent px-3 py-2 text-center text-[15px] font-semibold tabular-nums focus-visible:bg-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
             className
