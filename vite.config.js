@@ -248,6 +248,11 @@ export default defineConfig({
             return 'router-vendor';
           }
 
+          // Radix UI and floating-ui get no named chunk, so the shell's dialog and slot stay on the first load and the select, checkbox and popper go with the lazy pages; before the "/react" catch-all, which took the react-* ones into react-vendor.
+          if (id.includes('node_modules/@radix-ui') || id.includes('node_modules/@floating-ui')) {
+            return undefined;
+          }
+
           // React core libraries - must load first and be in a single chunk
           // Check for react, react-dom, and any react-* packages
           if (id.includes('node_modules/react/') ||
@@ -255,11 +260,6 @@ export default defineConfig({
               id.includes('node_modules/react-') ||
               (id.includes('node_modules') && id.includes('/react'))) {
             return 'react-vendor';
-          }
-          
-          // Radix UI components (depends on React)
-          if (id.includes('node_modules/@radix-ui')) {
-            return 'radix-vendor';
           }
           
           // Icons library (lucide-react can be large, depends on React)
