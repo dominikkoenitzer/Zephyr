@@ -44,6 +44,8 @@ describe('parseQuickTask', () => {
   it('reads p1, p2 and p3 as a priority only at the end, where nothing else needs them', () => {
     expect(parseQuickTask('Read p1 of the contract')).toEqual({ title: 'Read p1 of the contract', dueDate: null, priority: null, tags: [] });
     expect(parseQuickTask('Fix p2 then p3 bugs').priority).toBeNull();
+    expect(parseQuickTask('p1 call Bob')).toMatchObject({ title: 'call Bob', priority: 'high' });
+    expect(parseQuickTask('p1 of the contract')).toMatchObject({ title: 'p1 of the contract', priority: null });
     expect(parseQuickTask('Ship it p1 #work')).toMatchObject({ title: 'Ship it', priority: 'high', tags: ['work'] });
     expect(parseQuickTask('Ship it p2 tomorrow')).toMatchObject({ title: 'Ship it', priority: 'medium', dueDate: addDays(1) });
     expect(parseQuickTask('Read p1 of the contract !low')).toMatchObject({ title: 'Read p1 of the contract', priority: 'low' });
@@ -249,7 +251,9 @@ describe('parseQuickTask: short words that look like dates', () => {
       expect(parseQuickTask('Sit in the sun on sat')).toMatchObject({ title: 'Sit in the sun', dueDate: '2027-01-02' });
       expect(parseQuickTask('Picnic this sun')).toMatchObject({ title: 'Picnic', dueDate: '2027-01-03' });
       expect(parseQuickTask('Review thu')).toMatchObject({ title: 'Review', dueDate: '2026-12-31' });
-      expect(parseQuickTask('Party sat 3pm')).toMatchObject({ title: 'Party sat 3pm', dueDate: null });
+      expect(parseQuickTask('Party sat 3pm')).toMatchObject({ title: 'Party 3pm', dueDate: '2027-01-02' });
+      expect(parseQuickTask('Call at 3pm sat')).toMatchObject({ title: 'Call at 3pm', dueDate: '2027-01-02' });
+      expect(parseQuickTask('Sit in the sun 3pm')).toMatchObject({ title: 'Sit in the sun 3pm', dueDate: null });
     } finally {
       vi.useRealTimers();
     }
@@ -461,7 +465,18 @@ describe('parseQuickTask: a number that counts the word after it', () => {
     expect(on('Dinner Jan 8 Friday')).toMatchObject({ title: 'Dinner Friday', dueDate: '2027-01-08' });
     expect(on('Flight 1/8 tomorrow')).toMatchObject({ title: 'Flight tomorrow', dueDate: '2027-01-08' });
     expect(on('Party aug 5 next week')).toMatchObject({ title: 'Party next week', dueDate: '2027-08-05' });
-    expect(on('12/25 email Sam at 3pm')).toMatchObject({ title: '12/25 email Sam at 3pm', dueDate: null });
+    expect(on('12/25 email Sam at 3pm')).toMatchObject({ title: 'email Sam at 3pm', dueDate: '2027-12-25' });
+    expect(on('1/8 email Sam at 3pm')).toMatchObject({ title: '1/8 email Sam at 3pm', dueDate: null });
+    expect(on('Dinner jan 8 fri')).toMatchObject({ title: 'Dinner fri', dueDate: '2027-01-08' });
+    expect(on('Flight 1/8 fri')).toMatchObject({ title: 'Flight fri', dueDate: '2027-01-08' });
+    expect(on('Friday 1/8 dinner')).toMatchObject({ title: 'Friday dinner', dueDate: '2027-01-08' });
+  });
+
+  it('reads a date with a plain word after it when it cannot be an amount', () => {
+    expect(on('Aug 5 dentist')).toMatchObject({ title: 'dentist', dueDate: '2027-08-05' });
+    expect(on('Dentist jan 8 morning')).toMatchObject({ title: 'Dentist morning', dueDate: '2027-01-08' });
+    expect(on('Pay 12/30 rent')).toMatchObject({ title: 'Pay rent', dueDate: '2026-12-30' });
+    expect(on('Run aug 5 km')).toMatchObject({ title: 'Run aug 5 km', dueDate: null });
     expect(on('Buy 1/2 sun cream')).toMatchObject({ title: 'Buy 1/2 sun cream', dueDate: null });
   });
 

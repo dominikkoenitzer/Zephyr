@@ -19,8 +19,10 @@ const YEAR = '(?:,?\\s+(\\d{4}))?';
 const SHORT_DAY = `(?:${Object.keys(WEEKDAY_ALIASES).join('|')})`;
 // A clock time as timeOfDay reads it: "3pm", "at 3:30 pm", "15:30".
 const TIME = '(?:at\\s+)?(?:\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)|\\d{1,2}:[0-5]\\d)';
+// Units that follow an amount like "1/2".
+const UNIT = '(?:kg|g|l|ml|cups?|tsp|tbsp|lb|oz|m|km|cm|mm|inch|inches|ft|h|min|x)';
 // Words that may follow a date and start a new part of the sentence: "12/25 in Rome", "jan 8 friday".
-const JOIN = `(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|till|about|around|via|when|while|if|but|so|next|${WEEKDAYS.join('|')}|today|tonight|tomorrow|tmrw|tmr)`;
+const JOIN = `(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|till|about|around|via|when|while|if|but|so|next|${WEEKDAYS.join('|')}|mon|tues?|thu(?:rs?)?|fri|today|tonight|tomorrow|tmrw|tmr)`;
 // A number with any other word after it counts that word: "1/2 kg", "1/2 price shoes", "may 2 people".
 // Letters only, Latin, Greek and Cyrillic: a sign or an emoji after the number is no word.
 const countsWord = (free = JOIN) => `\\s+(?!(?:${free})(?![a-z]))[a-z\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff]`;
@@ -139,7 +141,8 @@ export function parseQuickTask(input) {
   });
 
   // 2) Priority: !high / !h / !1 (etc.) as a standalone token. p1 / p2 / p3 only
-  // at the end, before at most a time and a closing mark: "read p1 of the contract" is about page 1.
+  // at the end, before at most a time and a closing mark, or as the first word: "p1 call Bob".
+  // "read p1 of the contract" is about page 1.
   const lastWords = new RegExp(`^(?:\\s+(?:![a-z0-9]+|p[123]))*(?:\\s+${TIME})?[.!?]*\\s*$`, 'i');
   // Each p1 passed over the first time, marked once a later token is taken: the second time it
   // still goes, but leaves the priority alone, so "ship p1 tomorrow !low" stays low.
@@ -162,7 +165,7 @@ export function parseQuickTask(input) {
       if (!mapped) return false;
       const isP = m[2][0] !== '!';
       const beaten = isP && again && outranked[k++];
-      if (isP && !atEnd[i]) {
+      if (isP && !atEnd[i] && (text.slice(0, m.index).trim() || /^\s+of\s/i.test(text.slice(m.index + m[0].length, m.index + m[0].length + 9)))) {
         if (!again) outranked.push(false);
         return false;
       }
@@ -195,9 +198,10 @@ export function parseQuickTask(input) {
     { re: new RegExp(`${LEAD}(\\d{4})-(\\d{2})-(\\d{2})${END}`), run: (m) => realDate(Number(m[2]), Number(m[3]) - 1, Number(m[4])) },
     // M/D or M/D/YYYY
     {
-      // Without a year, "1/2 kg" and "1/2 price" are amounts, not the 2nd of January. A year
-      // has two digits or four; "1/2/202" is not a date.
-      re: new RegExp(`(^|\\s)(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{4}|\\d{2})|(?!${countsWord()}))(?=\\s|$)`, 'i'),
+      // Without a year, "1/2 kg" and "1/2 price" are amounts, not the 2nd of January. A day past
+      // the 12th ("12/25 party") or one a weekday leads ("friday 1/8 dinner") is still a date.
+      // A year has two digits or four; "1/2/202" is not a date.
+      re: new RegExp(`(^|\\s)(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{4}|\\d{2})|(?!\\s+${UNIT}${END})(?:(?<=\\/(?:1[3-9]|[23]\\d))|(?<=(?:^|\\s)${DAY_NAME},?\\s+\\d{1,2}\\/\\d{1,2})|(?!${countsWord()})))(?=\\s|$)`, 'i'),
       run: (m) => {
         const month = Number(m[2]) - 1;
         const day = Number(m[3]);
@@ -207,9 +211,10 @@ export function parseQuickTask(input) {
       },
     },
     // Month name + day: "aug 5", "august 5th", "dec 5 2027", "october 5, 2027".
-    // A number with a word after it is an amount: "march 3 km", "may 2 people"; "dec 20 x 2" is still a date.
+    // A number with a unit after it is an amount: "march 3 km"; "dec 20 x 2" is still a date.
+    // "may" and "march" are words too, so there any word after the number counts: "may 2 people".
     {
-      re: new RegExp(`${LEAD}(${MONTH_WORD})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th|(?!${countsWord(`${JOIN}|x(?=\\s)`)}))${YEAR}${END}`, 'i'),
+      re: new RegExp(`${LEAD}(${MONTH_WORD})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th|(?!\\s+(?!x\\s)${UNIT}${END})(?:(?<!(?:may|march)\\.?\\s+\\d{1,2})|(?!${countsWord(`${JOIN}|x(?=\\s)`)})))${YEAR}${END}`, 'i'),
       run: (m) => monthDay(m[2], m[3], m[4]),
     },
     // Day + month name: "5 oct", "5th october", "5 oct 2027", the way most of the world writes it
@@ -239,10 +244,10 @@ export function parseQuickTask(input) {
     },
     // Short weekday: "fri" only after a date word ("on fri", "this fri") or at
     // the end, before at most a time. "buy sun cream" is about sun cream, and
-    // "sun", "wed" and "sat" are words, so at the end they need a date word too.
+    // "sun", "wed" and "sat" are words, so at the end they need a date word or a time beside them.
     {
       re: new RegExp(
-        `${LEAD}(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(?!(?:sun|wed|sat)(?![a-z]))(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))${END}`,
+        `${LEAD}(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(?!(?:sun|wed|sat)(?![a-z])(?:(?<=\\bthe\\s+...)|(?!\\s+${TIME}\\s*$)(?<!\\s${TIME}\\s+...)))(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))${END}`,
         'i'
       ),
       run: (m) => nextWeekday(WEEKDAY_ALIASES[(m[2] || m[3]).toLowerCase()]),
