@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { m, AnimatePresence } from 'motion/react';
 import {
@@ -81,6 +82,8 @@ const TaskList = () => {
   const editOpenerRef = useRef(null);
   // Each row's live checkbox; a row that moves group leaves an exiting copy behind.
   const checkRefs = useRef(new Map());
+  const completedToggleRef = useRef(null);
+  const viewsCardRef = useRef(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Not autoFocus: Safari would scroll to the field, away from the place Back returns to.
@@ -550,7 +553,7 @@ const TaskList = () => {
       {/* Filters: one segmented pill for the views, one for the tags */}
       {activeTotal > 0 && (
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          <div className={cn(card, 'max-w-full overflow-hidden rounded-full p-1')}>
+          <div ref={viewsCardRef} className={cn(card, 'max-w-full overflow-hidden rounded-full p-1')}>
             <div
               ref={viewsRef}
               className="scroll-edges scrollbar-hide flex items-center gap-0.5 overflow-x-auto rounded-full"
@@ -619,7 +622,12 @@ const TaskList = () => {
                 <p className="text-lg font-medium">Nothing here</p>
                 <button
                   type="button"
-                  onClick={() => { chooseView('all'); chooseTag(''); }}
+                  onClick={(e) => {
+                    const hadFocus = document.activeElement === e.currentTarget;
+                    flushSync(() => { chooseView('all'); chooseTag(''); });
+                    // The button leaves with the empty list, so focus goes to the view it chose.
+                    if (hadFocus) viewsCardRef.current?.querySelector('[aria-pressed="true"]')?.focus();
+                  }}
                   className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-strong transition-colors hover:text-foreground"
                 >
                   Show all {activeTotal}
@@ -682,6 +690,7 @@ const TaskList = () => {
               <section className={cn(card, 'p-6')}>
                 <div className="flex items-center justify-between gap-4">
                   <button
+                    ref={completedToggleRef}
                     type="button"
                     onClick={() => setShowCompleted(!showCompleted)}
                     aria-expanded={showCompleted}
@@ -694,16 +703,28 @@ const TaskList = () => {
                   </button>
                   {showCompleted ? (
                     <button
+                      key="clear"
                       type="button"
-                      onClick={() => clearCompletedWithUndo()}
+                      onClick={(e) => {
+                        // The second click of a double click on Show lands here; it is no press of Clear.
+                        if (e.detail > 1) return;
+                        const hadFocus = document.activeElement === e.currentTarget;
+                        // The section goes with the last completed task, so focus goes to the quick add.
+                        if (clearCompletedWithUndo() && hadFocus) newTaskInputRef.current?.focus();
+                      }}
                       className="rounded-full px-3 py-1 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive-strong"
                     >
                       Clear
                     </button>
                   ) : (
                     <button
+                      key="show"
                       type="button"
-                      onClick={() => setShowCompleted(true)}
+                      onClick={(e) => {
+                        // Focus stays on the section's toggle, so a second press cannot land on Clear.
+                        if (document.activeElement === e.currentTarget) completedToggleRef.current?.focus();
+                        setShowCompleted(true);
+                      }}
                       className="rounded-full px-3 py-1 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     >
                       Show
