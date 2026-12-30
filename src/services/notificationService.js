@@ -39,6 +39,10 @@ class NotificationService {
     // built a new one per chime and never closed it, so the seventh
     // notification threw and every chime after it was silent.
     this.audioContext = null;
+    // The context and its time until which the last chime sounds, and the wall time it began.
+    this.chimeContext = null;
+    this.chimeUntil = 0;
+    this.chimedAt = 0;
     // Keys whose record storage refused, so a full storage does not chime them again on every poll.
     this.unsaved = new Set();
   }
@@ -256,6 +260,12 @@ class NotificationService {
     try {
       const audioContext = this.audioContext;
       if (!audioContext) return;
+      // Alerts that arrive while a chime still sounds share it, so a batch of reminders is one chime, not one each.
+      // The wall time as well, as a context suspended right after a chime keeps its time where it stopped.
+      if (this.chimeContext === audioContext && audioContext.currentTime < this.chimeUntil && Math.abs(Date.now() - this.chimedAt) < 300) return;
+      this.chimeContext = audioContext;
+      this.chimeUntil = audioContext.currentTime + 0.3;
+      this.chimedAt = Date.now();
 
       const oscillator = audioContext.createOscillator();
       const gainNode = audioContext.createGain();
