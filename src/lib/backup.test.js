@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
-  applyBackup, backupCounts, backupFileName, collectBackupData, deleteAllData, isBackupKey, isValidBackup,
+  BACKUP_VERSION, applyBackup, backupCounts, backupFileName, collectBackupData, deleteAllData, isBackupKey, isValidBackup,
   lastBackupLabel, mergeBackup, mergeSessions, mergeSummary, mergeTaskRecords, readBackup, requestPersistentStorage,
   downloadBackup, resetPersistRequest, restoreSummary, shouldAskPersist, splitFileName, wipeAllData,
 } from './backup';
@@ -379,6 +379,13 @@ describe('readBackup', () => {
       .toEqual({ ok: false, reason: 'unreadable' });
     expect(readBackup(JSON.stringify({ app: 'zephyr', version: 1, data: { zephyr_tasks: tasks } })).ok).toBe(true);
     expect(readBackup(JSON.stringify({ app: 'zephyr', data: { zephyr_tasks: tasks } })).ok).toBe(true);
+  });
+
+  it('refuses a backup from the version right after this one as unreadable', () => {
+    const tasks = record([T('a')]);
+    expect(readBackup(JSON.stringify({ app: 'zephyr', version: BACKUP_VERSION + 1, data: { zephyr_tasks: tasks } })))
+      .toEqual({ ok: false, reason: 'unreadable' });
+    expect(readBackup(JSON.stringify({ app: 'zephyr', version: BACKUP_VERSION, data: { zephyr_tasks: tasks } })).ok).toBe(true);
   });
 
   it('refuses a file whose version is present but not a whole number', () => {
