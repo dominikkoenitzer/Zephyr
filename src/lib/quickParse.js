@@ -22,7 +22,7 @@ const TIME = '(?:at\\s+)?(?:\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)|\\d{1,2}:[0-5]\\
 // Units that follow an amount like "1/2".
 const UNIT = '(?:kg|g|l|ml|cups?|tsp|tbsp|lb|oz|m|km|cm|mm|inch|inches|ft|h|min|x)';
 // A date may stand in brackets or before a mark: "(tomorrow)", "friday:".
-const LEAD = '(^|\\s|(?<!\\S)[(\\[])';
+const LEAD = '((?:^|\\s)[(\\[]?)';
 const END = '(?=[)\\],.;:!?]*(?:\\s|$))';
 
 const PRIORITY_MAP = {
@@ -194,14 +194,15 @@ export function parseQuickTask(input) {
   const wrapped = (m) =>
     (/[([]/.test(m[1]) || /[([](?:by|on|due|until)\s*$/i.test(text.slice(0, m.index))) === /^[)\]]/.test(text.slice(m.index + m[0].length));
   for (const rule of dateRules) {
-    const match = text.match(rule.re);
-    if (match && wrapped(match)) {
+    // "(friday or saturday) on monday": a half bracket is passed over, the date after it still counts.
+    const match = [...text.matchAll(new RegExp(rule.re, 'gi'))].find(wrapped);
+    if (match) {
       const date = rule.run(match);
       if (date && !Number.isNaN(date.getTime())) {
         result.dueDate = toISODate(date);
         // A word that only introduced the date ("by friday", "due tomorrow")
         // goes with it, or the title ends on a dangling "by".
-        let before = text.slice(0, match.index).replace(/(?<=[\s([])(?:by|on|due|until)\s*$/i, '') + match[1];
+        let before = text.slice(0, match.index).replace(/([\s([])(?:by|on|due|until)\s*$/i, '$1') + match[1];
         let after = text.slice(match.index + match[0].length);
         // Brackets that held only the date go with it.
         if (/[([]\s*$/.test(before) && /^[)\]]/.test(after)) {

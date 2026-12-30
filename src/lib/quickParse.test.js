@@ -366,6 +366,12 @@ describe('parseQuickTask: a date next to punctuation', () => {
     expect(on('call tomorrow)').title).toBe('call tomorrow)');
   });
 
+  it('reads the date after a half bracket it passed over', () => {
+    expect(on('Dinner (friday or saturday) on monday')).toMatchObject({ title: 'Dinner (friday or saturday)', dueDate: '2026-08-24' });
+    expect(on('Trip (aug 25 to aug 29) book by sep 1')).toMatchObject({ title: 'Trip (aug 25 to aug 29) book', dueDate: '2026-09-01' });
+    expect(on('Dinner (friday or saturday)')).toMatchObject({ title: 'Dinner (friday or saturday)', dueDate: null });
+  });
+
   it('still leaves a date word inside a longer word alone', () => {
     expect(on('fix today.js')).toMatchObject({ title: 'fix today.js', dueDate: null });
     expect(on("tomorrow's plan")).toMatchObject({ title: "tomorrow's plan", dueDate: null });
