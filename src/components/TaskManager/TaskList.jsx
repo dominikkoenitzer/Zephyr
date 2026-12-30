@@ -111,7 +111,8 @@ const TaskList = () => {
   };
 
   // Live, local "smart" parse of the quick-add input (date / priority / #tags).
-  const parsed = useMemo(() => parseQuickTask(newTask), [newTask]);
+  // Parsed on every render, so the re-render at midnight (useToday below) moves "tomorrow" to the day Add saves.
+  const parsed = parseQuickTask(newTask);
 
   // Inbound intent from the ⌘K palette: `?new=1` puts the cursor in the quick
   // add, `?task=<id>` opens that task's editor. Answered during render, the

@@ -74,8 +74,8 @@ describe('Accordion', () => {
 
   it('hides a closed answer without taking it out of the layout, so it still animates', () => {
     expect(panel(0).hidden).toBe(false);
-    expect(panel(0).className).toContain('max-h-0');
+    expect(panel(0).className).toContain('grid-rows-[0fr]');
     click(trigger(0));
-    expect(panel(0).className).toContain('max-h-[500px]');
+    expect(panel(0).className).toContain('grid-rows-[1fr]');
   });
 });
