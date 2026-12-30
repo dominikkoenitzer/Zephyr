@@ -455,6 +455,13 @@ describe('parseQuickTask: a number that counts the word after it', () => {
     expect(on('12/25 email Sam at 3pm')).toMatchObject({ title: '12/25 email Sam at 3pm', dueDate: null });
     expect(on('Buy 1/2 sun cream')).toMatchObject({ title: 'Buy 1/2 sun cream', dueDate: null });
   });
+
+  it('reads a date before a sign or an emoji, which is not a word', () => {
+    expect(on('Party 12/25 \u{1F389}')).toMatchObject({ title: 'Party \u{1F389}', dueDate: '2027-12-25' });
+    expect(on('Birthday aug 5 \u{1F382}')).toMatchObject({ title: 'Birthday \u{1F382}', dueDate: '2027-08-05' });
+    expect(on('Call 12/25 \u2014 urgent')).toMatchObject({ title: 'Call \u2014 urgent', dueDate: '2027-12-25' });
+    expect(on('Book flight dec 20 \u00d7 2')).toMatchObject({ title: 'Book flight \u00d7 2', dueDate: '2027-12-20' });
+  });
 });
 
 describe('parseQuickTask: a date word inside a longer phrase', () => {

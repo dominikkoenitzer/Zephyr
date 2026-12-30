@@ -22,7 +22,8 @@ const TIME = '(?:at\\s+)?(?:\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)|\\d{1,2}:[0-5]\\
 // Words that may follow a date and start a new part of the sentence: "12/25 in Rome", "jan 8 friday".
 const JOIN = `(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|till|about|around|via|when|while|if|but|so|next|${WEEKDAYS.join('|')}|today|tonight|tomorrow|tmrw|tmr)`;
 // A number with any other word after it counts that word: "1/2 kg", "1/2 price shoes", "may 2 people".
-const countsWord = (free = JOIN) => `\\s+(?!(?:${free})(?![a-z]))[a-z\\u00c0-\\uffff]`;
+// Letters only, Latin, Greek and Cyrillic: a sign or an emoji after the number is no word.
+const countsWord = (free = JOIN) => `\\s+(?!(?:${free})(?![a-z]))[a-z\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff]`;
 // A word that can start a date, and the words that join two of them into a span or a choice.
 const DAY_NAME = `(?:${WEEKDAYS.join('|')}|${SHORT_DAY}|today|tonight|tomorrow|tmrw|tmr)(?![a-z])`;
 // A date that starts here: "friday", "next week", "aug 29", "6 march", "12/26".
