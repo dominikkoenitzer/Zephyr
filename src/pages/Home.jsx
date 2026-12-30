@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { m } from 'motion/react';
 import { ArrowUpRight, Play, Plus, Timer } from 'lucide-react';
 import { useTasks, useStoreValue } from '../hooks/useStore';
@@ -420,6 +420,7 @@ function Home() {
   const [sessions] = useStoreValue(readSessions);
   const [cleared] = useStoreValue(readCleared);
   const timer = useTimerSnapshot();
+  const navigated = useOutletContext();
 
   // The figures are memoised, so the day has to be one of their inputs or a
   // page left open past midnight keeps showing yesterday.
@@ -472,7 +473,8 @@ function Home() {
         }
       />
 
-      <m.div variants={stagger} initial="hidden" animate="show" className="space-y-(--panel-gap)">
+      {/* The first page of a visit appears at once, as AppLayout has it; the cards rise in only after a move inside the app. */}
+      <m.div variants={stagger} initial={navigated ? 'hidden' : false} animate="show" className="space-y-(--panel-gap)">
         {!fresh && (
         <m.div variants={stagger} className="grid grid-cols-2 gap-(--panel-gap) xl:grid-cols-4">
           <StatCard

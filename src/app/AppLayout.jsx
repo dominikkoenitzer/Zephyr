@@ -146,7 +146,8 @@ function AppLayout() {
                 transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
                 className="page-width flex flex-1 flex-col"
               >
-                <Outlet />
+                {/* Whether this is a page after the first, for a page with an entrance of its own. */}
+                <Outlet context={navigated} />
               </m.div>
             </main>
             <Footer />
