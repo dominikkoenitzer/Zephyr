@@ -61,11 +61,12 @@ const readSelectedPreset = () => {
   }
 };
 
-function readPersistedTimer() {
+/** The timer of a first visit: a full focus session of the chosen preset, at rest, with no task. */
+function freshTimer() {
   const presets = readPresets();
   const selectedPreset = readSelectedPreset();
   const preset = presets.find((p) => p.id === selectedPreset) || presets[0];
-  const base = {
+  return {
     presets,
     selectedPreset,
     timeLeft: preset.workTime,
@@ -78,6 +79,11 @@ function readPersistedTimer() {
     longBreak: false,
     actedAt: 0,
   };
+}
+
+function readPersistedTimer() {
+  const base = freshTimer();
+  const preset = chosenPreset(base);
 
   const state = localStorageService.getTimerState();
   if (!state) return base;
@@ -225,10 +231,14 @@ export function usePomodoro() {
     if (newer) takeOver(newer);
     return newer;
   };
+  /** Lets go of the session when another tab deleted all data: the page stands as on a first visit, unless a newer timer was stored since. */
+  const forget = () => followNewer() || takeOver({ ...freshTimer(), actedAt: stampNow(actedAt) });
   // Read by the effects below, which must not run again on every render.
   const followNewerRef = useRef(followNewer);
+  const forgetRef = useRef(forget);
   useEffect(() => {
     followNewerRef.current = followNewer;
+    forgetRef.current = forget;
   });
 
   // `endedAt` is when the phase really ran out, which a background tab or a
@@ -442,7 +452,9 @@ export function usePomodoro() {
   // What another page does to the timer shows here at once, or as soon as this tab is looked at again.
   useEffect(() => {
     const onStorage = (event) => {
-      if (event.key === STORAGE_KEYS.TIMER_STATE) followNewerRef.current();
+      // Only Delete all data removes the stored timer.
+      if (event.key === STORAGE_KEYS.TIMER_STATE && event.newValue === null) forgetRef.current();
+      else if (event.key === STORAGE_KEYS.TIMER_STATE) followNewerRef.current();
       if (event.key === PRESETS_KEY) followPresetsRef.current();
     };
     const onVisible = () => {
