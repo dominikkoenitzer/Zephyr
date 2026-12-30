@@ -10,6 +10,7 @@ import { Button } from "./button"
  * `id` for the visible `<label htmlFor>` to point at, and `label` for the two
  * icon buttons, which hold nothing but an SVG and would otherwise announce as
  * "button". Without both, four of these in one dialog are indistinguishable.
+ * `wrongText` is the sentence under the field after an entry that is no whole number.
  */
 const CustomNumberInput = React.forwardRef(({
   className,
@@ -20,9 +21,12 @@ const CustomNumberInput = React.forwardRef(({
   step = 1,
   id,
   label,
+  wrongText,
   ...props
 }, ref) => {
   const [displayValue, setDisplayValue] = React.useState(value || min)
+  // Stays after the old number is back, so the entry does not vanish without a word.
+  const [refused, setRefused] = React.useState(false)
 
   React.useEffect(() => {
     setDisplayValue(value || min)
@@ -37,12 +41,14 @@ const CustomNumberInput = React.forwardRef(({
   const handleIncrement = () => {
     const newValue = Math.min(current + step, max)
     setDisplayValue(newValue)
+    setRefused(false)
     onChange?.({ target: { value: newValue } })
   }
 
   const handleDecrement = () => {
     const newValue = Math.max(current - step, min)
     setDisplayValue(newValue)
+    setRefused(false)
     onChange?.({ target: { value: newValue } })
   }
 
@@ -50,6 +56,7 @@ const CustomNumberInput = React.forwardRef(({
     const inputValue = e.target.value
     // The text stays as typed, so a refused key is seen and never joins the digits around it.
     setDisplayValue(inputValue)
+    setRefused(inputValue !== '' && !isWhole(inputValue))
     if (!isWhole(inputValue) || Number(inputValue) < min) return
     const clampedValue = Math.min(Number(inputValue), max)
     // A space after the number stays too, or the next digit would join: "6 9" is not 69.
@@ -73,7 +80,7 @@ const CustomNumberInput = React.forwardRef(({
     }
   }
 
-  return (
+  const row = (
     <div className={cn("flex items-center gap-2", className)}>
       <Button
         type="button"
@@ -96,6 +103,7 @@ const CustomNumberInput = React.forwardRef(({
           onChange={handleInputChange}
           onFocus={() => { heldOnFocus.current = value }}
           onBlur={handleBlur}
+          aria-describedby={wrongText && id && refused && !isWhole(displayValue) ? `${id}-error` : undefined}
           aria-invalid={(displayValue !== '' && (!isWhole(displayValue) || Number(displayValue) < min)) || undefined}
           className={cn(
             "flex h-11 w-full rounded-2xl border-0 bg-accent px-3 py-2 text-center text-[15px] font-semibold tabular-nums focus-visible:bg-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
@@ -116,6 +124,16 @@ const CustomNumberInput = React.forwardRef(({
       >
         <Plus className="h-4 w-4" />
       </Button>
+    </div>
+  )
+
+  if (!wrongText) return row
+  return (
+    <div>
+      {row}
+      <p id={id && `${id}-error`} aria-live="polite" className="text-[13px] font-medium text-destructive-strong not-empty:mt-2">
+        {refused && wrongText}
+      </p>
     </div>
   )
 })
