@@ -67,20 +67,22 @@ const nextWeekday = (targetDow, allowToday = false) => {
 
 const collapse = (text) => text.replace(/\s{2,}/g, ' ').trim();
 
-// Marks the place where something was taken out until closeUp has tidied it; a noncharacter, kept for inside use.
-const CUT = '\ufdd0';
+// Noncharacters, kept for inside use: one the line does not hold marks where something was taken out.
+const CUTS = Array.from({ length: 32 }, (_, i) => String.fromCharCode(0xfdd0 + i));
 
 /**
- * Joins the text on both sides of each CUT, all in one pass. A comma that only
+ * Joins the text on both sides of each `cut`, all in one pass. A comma that only
  * set off what was taken goes with it ("milk, tomorrow." becomes "milk."), and a
  * mark after it closes up to the word before, or goes at the start of the line.
  */
-const closeUp = (text) =>
-  text
-    .replace(/,[\s\ufdd0]*\ufdd0(?=[\s\ufdd0]*(?:[,.;:!?]|$))/g, '')
-    .replace(/^[\s\ufdd0]*\ufdd0[,.;:!?]+/, '')
-    .replace(/(?<![\s\ufdd0])[\s\ufdd0]*\ufdd0(?=[)\],.;:!?])/g, '')
-    .replace(/\ufdd0/g, '');
+const closeUp = (text, cut) => {
+  const run = `[\\s${cut}]`;
+  return text
+    .replace(new RegExp(`,(?=(${run}*))\\1(?=[,.;:!?]|$)`, 'g'), (m) => (m.includes(cut) ? m.slice(m.lastIndexOf(cut) + 1) : m))
+    .replace(new RegExp(`^(?:${run}*${cut}[,.;:!?]+)+`), '')
+    .replace(new RegExp(`(?<!${run})${run}*${cut}(?=[)\\],.;:!?])`, 'g'), '')
+    .replaceAll(cut, '');
+};
 
 /**
  * The date, or null when the day does not exist in that month: `new Date`
@@ -121,11 +123,12 @@ export function parseQuickTask(input) {
   }
 
   let text = ` ${input} `;
+  const cut = CUTS.find((c) => !input.includes(c)) ?? CUTS[0];
   // Takes out every match `take` accepts, read first to last, and tidies the marks around them.
   const takeOut = (re, take) => {
     const cuts = new Set([...text.matchAll(re)].filter(take).map((m) => m.index));
     if (!cuts.size) return;
-    text = closeUp(text.replace(re, (match, lead, ...rest) => (cuts.has(rest.find((a) => typeof a === 'number')) ? lead + CUT : match)));
+    text = closeUp(text.replace(re, (match, lead, ...rest) => (cuts.has(rest.find((a) => typeof a === 'number')) ? lead + cut : match)), cut);
   };
 
   // 1) Tags: #tag (letters, digits, dash, underscore)
@@ -308,7 +311,7 @@ export function parseQuickTask(input) {
           before = before.replace(/\s+$/, '');
           after = after.replace(/^\s+/, '');
         }
-        text = closeUp(before + CUT + after);
+        text = closeUp(before + cut + after, cut);
         break;
       }
     }

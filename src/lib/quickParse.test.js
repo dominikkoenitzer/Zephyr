@@ -574,6 +574,19 @@ describe('parseQuickTask: the marks around what was taken out', () => {
     expect(on('Buy milk, tomorrow, then rest')).toMatchObject({ title: 'Buy milk, then rest', dueDate: '2026-12-31' });
   });
 
+  it('tidies the marks after several tags at the start, and keeps a typed U+FDD0', () => {
+    expect(on('#work: #home: Call Bob')).toMatchObject({ title: 'Call Bob', tags: ['work', 'home'] });
+    expect(on('#work. #home; Buy milk')).toMatchObject({ title: 'Buy milk', tags: ['work', 'home'] });
+    expect(on('Fix A\ufdd0B #x')).toMatchObject({ title: 'Fix A\ufdd0B', tags: ['x'] });
+    expect(on('Note ,\ufdd0. #x')).toMatchObject({ title: 'Note ,\ufdd0.', tags: ['x'] });
+  });
+
+  it('tidies the marks in good time when a comma stands before a long run of tags', () => {
+    const started = Date.now();
+    parseQuickTask(`Note,${' #a'.repeat(16000)} then`);
+    expect(Date.now() - started).toBeLessThan(400);
+  });
+
   it('leaves commas between words as they are', () => {
     expect(on('Buy milk, eggs, bread tomorrow')).toMatchObject({ title: 'Buy milk, eggs, bread', dueDate: '2026-12-31' });
     expect(on('Buy milk, eggs, tomorrow')).toMatchObject({ title: 'Buy milk, eggs', dueDate: '2026-12-31' });
