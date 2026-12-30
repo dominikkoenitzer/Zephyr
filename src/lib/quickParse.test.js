@@ -392,3 +392,33 @@ describe('parseQuickTask: a fraction of something', () => {
     expect(parseQuickTask('Party 12/25 in Rome').dueDate).toMatch(/-12-25$/);
   });
 });
+
+describe('parseQuickTask: a number that counts the word after it', () => {
+  // Wednesday 30 December 2026, mid-morning.
+  const on = (text) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 30, 10, 0));
+    try {
+      return parseQuickTask(text);
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('keeps a fraction, a version or a head count in the title and takes no date from it', () => {
+    expect(on('Buy 1/2 price shoes')).toMatchObject({ title: 'Buy 1/2 price shoes', dueDate: null });
+    expect(on('Version 2/10 release notes')).toMatchObject({ title: 'Version 2/10 release notes', dueDate: null });
+    expect(on('Book flights for May 2 people')).toMatchObject({ title: 'Book flights for May 2 people', dueDate: null });
+    expect(on('Order 3/4 pizza and 1/2 cake')).toMatchObject({ title: 'Order 3/4 pizza and 1/2 cake', dueDate: null });
+    expect(on('Buy 3/4 éclairs')).toMatchObject({ title: 'Buy 3/4 éclairs', dueDate: null });
+  });
+
+  it('still reads the date before a word that starts a new part of the sentence', () => {
+    expect(on('Party 12/25 in Rome')).toMatchObject({ title: 'Party in Rome', dueDate: '2027-12-25' });
+    expect(on('Renew lease 6/1 of next year')).toMatchObject({ title: 'Renew lease of next year', dueDate: '2027-06-01' });
+    expect(on('Dentist may 2 at 3pm')).toMatchObject({ title: 'Dentist at 3pm', dueDate: '2027-05-02' });
+    expect(on('Dentist 5/2 3pm')).toMatchObject({ title: 'Dentist 3pm', dueDate: '2027-05-02' });
+    expect(on('Call May 2nd people')).toMatchObject({ title: 'Call people', dueDate: '2027-05-02' });
+    expect(on('Buy 1/2 price shoes friday')).toMatchObject({ title: 'Buy 1/2 price shoes', dueDate: '2027-01-01' });
+  });
+});

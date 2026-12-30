@@ -19,8 +19,10 @@ const YEAR = '(?:,?\\s+(\\d{4}))?';
 const SHORT_DAY = `(?:${Object.keys(WEEKDAY_ALIASES).join('|')})`;
 // A clock time as timeOfDay reads it: "3pm", "at 3:30 pm", "15:30".
 const TIME = '(?:at\\s+)?(?:\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)|\\d{1,2}:[0-5]\\d)';
-// Units that follow an amount like "1/2".
-const UNIT = '(?:kg|g|l|ml|cups?|tsp|tbsp|lb|oz|m|km|cm|mm|inch|inches|ft|h|min|x)';
+// Words that may follow a date and start a new part of the sentence: "12/25 in Rome".
+const JOIN = '(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|till|about|around|via|when|while|if|but|so)';
+// A number with any other word after it counts that word: "1/2 kg", "1/2 price shoes", "may 2 people".
+const countsWord = (free = JOIN) => `\\s+(?!(?:${free})(?![a-z]))[a-z\\u00c0-\\uffff]`;
 // A date may stand in brackets or before a mark: "(tomorrow)", "friday:".
 const LEAD = '((?:^|\\s)[(\\[]?)';
 const END = '(?=[)\\],.;:!?]*(?:\\s|$))';
@@ -135,9 +137,9 @@ export function parseQuickTask(input) {
     { re: new RegExp(`${LEAD}(\\d{4})-(\\d{2})-(\\d{2})${END}`), run: (m) => realDate(Number(m[2]), Number(m[3]) - 1, Number(m[4])) },
     // M/D or M/D/YYYY
     {
-      // Without a year, "1/2 kg" is an amount, not the 2nd of January. A year
+      // Without a year, "1/2 kg" and "1/2 price" are amounts, not the 2nd of January. A year
       // has two digits or four; "1/2/202" is not a date.
-      re: new RegExp(`(^|\\s)(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{4}|\\d{2})|(?!\\s+${UNIT}${END}))(?=\\s|$)`, 'i'),
+      re: new RegExp(`(^|\\s)(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{4}|\\d{2})|(?!${countsWord()}))(?=\\s|$)`, 'i'),
       run: (m) => {
         const month = Number(m[2]) - 1;
         const day = Number(m[3]);
@@ -147,9 +149,9 @@ export function parseQuickTask(input) {
       },
     },
     // Month name + day: "aug 5", "august 5th", "dec 5 2027", "october 5, 2027".
-    // A number with a unit after it is an amount: "march 3 km"; "dec 20 x 2" is still a date.
+    // A number with a word after it is an amount: "march 3 km", "may 2 people"; "dec 20 x 2" is still a date.
     {
-      re: new RegExp(`${LEAD}(${MONTH_WORD})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\s+(?!x\\s)${UNIT}${END})${YEAR}${END}`, 'i'),
+      re: new RegExp(`${LEAD}(${MONTH_WORD})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th|(?!${countsWord(`${JOIN}|x(?=\\s)`)}))${YEAR}${END}`, 'i'),
       run: (m) => monthDay(m[2], m[3], m[4]),
     },
     // Day + month name: "5 oct", "5th october", "5 oct 2027", the way most of the world writes it
