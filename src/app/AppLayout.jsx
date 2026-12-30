@@ -69,13 +69,19 @@ function AppLayout() {
 
   // The palette and the keyboard map are both mounted here, so a command can
   // be run from any route without each page wiring it up.
+  const shortcutsBackRef = useRef(null);
+  const paletteBackRef = useRef(null);
   const openPalette = useCallback(() => {
+    // Opened over the keyboard map, whose buttons go with it: the palette goes back where the map would have.
+    if (shortcutsOpen) {
+      paletteBackRef.current = shortcutsBackRef.current;
+      shortcutsBackRef.current = null;
+    }
     setShortcutsOpen(false);
     setPaletteOpen(true);
-  }, []);
-  const shortcutsBackRef = useRef(null);
+  }, [shortcutsOpen]);
   const openShortcuts = useCallback((back) => {
-    shortcutsBackRef.current = back instanceof HTMLElement ? back : null;
+    shortcutsBackRef.current = back instanceof HTMLElement ? back : document.activeElement;
     setShortcutsOpen(true);
   }, []);
 
@@ -147,6 +153,7 @@ function AppLayout() {
             onOpenChange={setPaletteOpen}
             onShowShortcuts={openShortcuts}
             onNewTask={newTask}
+            returnFocusRef={paletteBackRef}
           />
           <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} returnFocusRef={shortcutsBackRef} />
           <Toaster />

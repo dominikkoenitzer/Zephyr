@@ -70,7 +70,7 @@ const dueLabel = (dueDate) => {
  * because a palette wants no close button in the corner and no padding around
  * the input.
  */
-function CommandPalette({ open, onOpenChange, onShowShortcuts, onNewTask }) {
+function CommandPalette({ open, onOpenChange, onShowShortcuts, onNewTask, returnFocusRef }) {
   const navigate = useGoTo();
   const { preference, setPreference } = useTheme();
   const [query, setQuery] = useState('');
@@ -286,7 +286,10 @@ function CommandPalette({ open, onOpenChange, onShowShortcuts, onNewTask }) {
           onOpenAutoFocus={(event) => {
             // Remember what had focus, then focus the field, never the first
             // option.
-            setOpenedFrom(document.activeElement);
+            // Opened over a sheet that is closing, the caller passes where that sheet came from.
+            const back = returnFocusRef?.current;
+            if (returnFocusRef) returnFocusRef.current = null;
+            setOpenedFrom(back?.isConnected ? back : document.activeElement);
             event.preventDefault();
             inputRef.current?.focus();
           }}
