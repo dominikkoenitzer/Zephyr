@@ -244,10 +244,10 @@ export function parseQuickTask(input) {
     },
     // Short weekday: "fri" only after a date word ("on fri", "this fri") or at
     // the end, before at most a time. "buy sun cream" is about sun cream, and
-    // "sun", "wed" and "sat" are words, so at the end they need a date word or a time beside them.
+    // "sun" is a word too, so at the end it needs a date word or a time beside it.
     {
       re: new RegExp(
-        `${LEAD}(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(?!(?:sun|wed|sat)(?![a-z])(?:(?<=\\bthe\\s+...)|(?!\\s+${TIME}\\s*$)(?<!\\s${TIME}\\s+...)))(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))${END}`,
+        `${LEAD}(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(?!sun(?![a-z])(?:(?<=\\bthe\\s+...)|(?!\\s+${TIME}\\s*$)(?<!\\s${TIME}\\s+...)))(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))${END}`,
         'i'
       ),
       run: (m) => nextWeekday(WEEKDAY_ALIASES[(m[2] || m[3]).toLowerCase()]),
@@ -331,8 +331,8 @@ export function parseQuickTask(input) {
   // 4) A time of day with no date: today while it is still ahead, otherwise
   // tomorrow. It stays in the title, since the task has nowhere else to keep
   // it. A bare "at 9" says neither am nor pm, so it picks no day.
-  // "sun", "wed" or "sat" left at the end may still mean that day, so the time after it picks none.
-  const maybeDay = new RegExp(`(?:^|\\s)(?:sun|wed|sat)\\s+${TIME}\\s*$`, 'i');
+  // A "sun" left at the end may still mean that day, so the time after it picks none.
+  const maybeDay = new RegExp(`(?:^|\\s)sun\\s+${TIME}\\s*$`, 'i');
   // Nor does it after a month and day or an M/D left in the title: "12/25 email Sam at 3pm".
   const maybeDate = new RegExp(`(?:^|\\s)(?:\\d{1,2}\\/\\d{1,2}|${MONTH_WORD}\\.?\\s+\\d{1,2})(?![\\d/:])`, 'i');
   if (!result.dueDate && !passedOver && !maybeDay.test(text) && !maybeDate.test(text)) {
