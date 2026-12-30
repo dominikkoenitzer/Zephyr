@@ -186,16 +186,17 @@ const TaskList = () => {
 
   const saveEdit = () => {
     if (!editingTask?.title?.trim()) return;
-    const updates = {
-      title: editingTask.title.trim(),
-      description: editingTask.description?.trim() || '',
-      priority: editingTask.priority || 'medium',
-      dueDate: editingTask.dueDate
-        ? (editingTask.dueDate.includes('T')
-            ? editingTask.dueDate.split('T')[0]
-            : editingTask.dueDate)
-        : null,
-    };
+    const fields = (task) => ({
+      title: task.title?.trim() || '',
+      description: task.description?.trim() || '',
+      priority: task.priority || 'medium',
+      dueDate: task.dueDate ? task.dueDate.split('T')[0] : null,
+    });
+    // Only what was changed here is written, so a change made in another tab meanwhile is kept.
+    const opened = fields(editOriginal || editingTask);
+    const updates = Object.fromEntries(
+      Object.entries(fields(editingTask)).filter(([key, value]) => value !== opened[key])
+    );
     const saved = localStorageService.updateTask(editingTask.id, updates, editOriginal);
     if (saved) {
       // A row drawn in another group, or no longer shown, takes the editor's opener with it.
