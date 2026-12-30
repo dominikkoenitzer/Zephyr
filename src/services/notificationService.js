@@ -48,6 +48,8 @@ class NotificationService {
     this.chimedAt = 0;
     // Keys whose record storage refused, so a full storage does not chime them again on every poll.
     this.unsaved = new Set();
+    // While a due-date check runs: the list read once at its start and the keys it added, written once at its end.
+    this.pass = null;
   }
 
   /**
@@ -155,7 +157,7 @@ class NotificationService {
       createdAt: new Date().toISOString()
     };
 
-    const notifications = this.readStored();
+    const notifications = this.pass ? this.pass.list : this.readStored();
 
     // A caller that supplies a key owns its own identity: one notification per
     // key, ever (within the 30-day retention). Task reminders key on the task
@@ -178,7 +180,8 @@ class NotificationService {
     }
 
     notifications.unshift(notification);
-    if (!this.saveNotifications(notifications) && dedupeKey) this.unsaved.add(dedupeKey);
+    if (this.pass) this.pass.added.push(dedupeKey);
+    else if (!this.saveNotifications(notifications) && dedupeKey) this.unsaved.add(dedupeKey);
 
     // Play sound if enabled
     if (settings.soundEnabled) {
@@ -357,6 +360,18 @@ class NotificationService {
     today.setHours(0, 0, 0, 0);
     const todayKey = dayKey(today);
 
+    this.pass = { list: this.readStored(), added: [] };
+    try {
+      this.remindDue(tasks, today, todayKey, settings);
+    } finally {
+      const { list, added } = this.pass;
+      this.pass = null;
+      if (added.length && !this.saveNotifications(list)) added.forEach((key) => key && this.unsaved.add(key));
+    }
+  }
+
+  /** One reminder for each due task, added to the list of the check under way. */
+  remindDue(tasks, today, todayKey, settings) {
     tasks.forEach(task => {
       if (!task.dueDate || task.completed) return;
 
