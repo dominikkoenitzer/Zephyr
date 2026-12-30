@@ -129,6 +129,38 @@ describe('the task editor when the task changed in another tab', () => {
     expect(document.getElementById('edit-task-title')).toBeNull();
   });
 
+  it('hands focus to the row put back when its own Edit button opened the editor', async () => {
+    localStorageService.saveTasks([task('task-a', 'Send the invoice'), task('task-b', 'Order paper')]);
+    openList();
+    const opener = button('Edit "Order paper"');
+    act(() => opener.focus());
+    act(() => opener.click());
+
+    act(() => { localStorageService.deleteTask('task-b'); });
+    type(document.getElementById('edit-task-description'), 'A4, white');
+    save();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(document.getElementById('edit-task-title')).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('[data-task-check="task-b"]'));
+  });
+
+  it('closes without putting the task back when nothing was changed, and focus goes to the quick add', async () => {
+    localStorageService.saveTasks([task('task-a', 'Send the invoice'), task('task-b', 'Order paper')]);
+    openList();
+    const opener = button('Edit "Order paper"');
+    act(() => opener.focus());
+    act(() => opener.click());
+
+    act(() => { localStorageService.deleteTask('task-b'); });
+    save();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(stored().map((t) => t.id)).toEqual(['task-a']);
+    expect(document.getElementById('edit-task-title')).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('input[aria-label="Add a task"]'));
+  });
+
   it('saves into the twin that was opened when two old tasks share an id and the opened one changed elsewhere', () => {
     const OLD_ID = '1700000000000';
     localStorageService.saveTasks([task(OLD_ID, 'Water the plants', { description: 'Kitchen first' }), task(OLD_ID, 'Book the dentist')]);

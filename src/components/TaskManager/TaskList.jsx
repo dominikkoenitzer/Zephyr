@@ -199,13 +199,22 @@ const TaskList = () => {
     );
     let saved = localStorageService.updateTask(editingTask.id, updates, editOriginal);
     const gone = !saved && !stillStored(editingTask.id);
+    // An opener that left with a row deleted elsewhere hands focus to the row put back, else the quick add.
+    const openerGone = gone && !editOpenerRef.current?.isConnected;
+    if (gone && Object.keys(updates).length === 0) {
+      // Deleted elsewhere and nothing typed here: there is nothing to keep, so the editor only closes.
+      if (openerGone) focusAfterEditRef.current = { next: null };
+      setEditingTask(null);
+      return;
+    }
     // Deleted in another tab while open: Save puts it back with the edit rather than dropping what was typed.
     if (gone) saved = localStorageService.addTask({ ...(editOriginal || editingTask), ...updates });
     if (saved) {
       // A row drawn in another group, or no longer shown, takes the editor's opener with it.
       const before = tasks.find((t) => t.id === saved.id);
-      // A task put back after a delete elsewhere had no row, so the opener is another row and stays.
-      if (before && listRef.current?.contains(editOpenerRef.current) && placeOf(saved) !== placeOf(before)) {
+      if (openerGone) {
+        focusAfterEditRef.current = { next: placeOf(saved) ? saved : null };
+      } else if (before && listRef.current?.contains(editOpenerRef.current) && placeOf(saved) !== placeOf(before)) {
         focusAfterEditRef.current = { next: placeOf(saved) ? saved : rowAfter(saved.id) };
       }
       setEditingTask(null);
