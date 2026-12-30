@@ -138,6 +138,21 @@ describe('notificationService: one entry per overdue task', () => {
     expect(notificationService.getNotifications()).toHaveLength(2);
   });
 
+  it('announces a task every day again once a clock that stood a week ahead is put right', () => {
+    localStorageService.saveTasks(overdueTasks(['a']));
+    notificationService.checkTaskDueDates();
+    vi.setSystemTime(at(8));
+    notificationService.checkTaskDueDates();
+    for (let day = 2; day <= 8; day += 1) {
+      vi.setSystemTime(at(day));
+      chimes.mockClear();
+      notificationService.checkTaskDueDates();
+      notificationService.checkTaskDueDates();
+      expect(chimes).toHaveBeenCalledTimes(1);
+      expect(ofTask('a').map((n) => n.dedupeKey)).toEqual([`task:a:overdue:${dayKey(at(day))}`]);
+    }
+  });
+
   it('leaves entries without a key or with a key of another form alone', () => {
     const others = [
       { id: 'o1', type: 'task', title: 'Task overdue', message: 'm', read: false, createdAt: at(1).toISOString(), dedupeKey: 'task:a:overdue:x' },

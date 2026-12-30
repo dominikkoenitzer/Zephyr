@@ -42,7 +42,12 @@ const overdueOf = (key) => {
 };
 
 /** Each task keeps only its newest overdue reminder, with that entry's own state; every other entry stays. */
-const newestOverdue = (list) => {
+const newestOverdue = (all) => {
+  // A day after tomorrow or later was written while the clock was wrong; it would keep the task quiet until then.
+  const limit = new Date();
+  limit.setDate(limit.getDate() + 1);
+  const last = dayKey(limit);
+  const list = all.filter((n) => !(overdueOf(n.dedupeKey)?.day > last));
   const newest = new Map();
   list.forEach((n) => {
     const overdue = overdueOf(n.dedupeKey);
