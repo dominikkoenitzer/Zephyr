@@ -327,4 +327,15 @@ describe('an expired phase finished from the saved timer alone', () => {
     expect(finishExpiredPhase()).toBe(true);
     expect(localStorageService.getTimerState()).toMatchObject({ isBreak: true, timeLeft: length, sessionTotal: length });
   });
+
+  it.each([
+    ['automatic focus', true, { autoStartBreaks: false, autoStartFocus: true }],
+    ['automatic breaks', false, { autoStartBreaks: true, autoStartFocus: false }],
+  ])('after an expired break with only %s on, the next focus is running: %s', (_label, running, settings) => {
+    localStorageService.saveSettings(settings);
+    localStorageService.saveTimerState({ timeLeft: 300, isRunning: true, isBreak: true, pomodorosCompleted: 1, ...saved, sessionTotal: 300 });
+    vi.setSystemTime(new Date(2026, 8, 30, 9, 5, 10));
+    expect(finishExpiredPhase()).toBe(true);
+    expect(localStorageService.getTimerState()).toMatchObject({ isBreak: false, isRunning: running });
+  });
 });
