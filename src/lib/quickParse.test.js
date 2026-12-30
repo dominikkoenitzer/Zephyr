@@ -532,6 +532,14 @@ describe('parseQuickTask: a date word inside a longer phrase', () => {
     expect(Date.now() - started).toBeLessThan(2000);
   });
 
+  it('reads a long run of tags or priorities in good time', () => {
+    for (const run of ['p1 '.repeat(25000), `${'p1 '.repeat(25000)}x`, '#a '.repeat(25000), '!high '.repeat(12000)]) {
+      const started = Date.now();
+      parseQuickTask(run);
+      expect(Date.now() - started, run.slice(0, 10)).toBeLessThan(400);
+    }
+  });
+
   it('leaves a repeat whole and takes no date from it', () => {
     expect(on('Gym every monday')).toMatchObject({ title: 'Gym every monday', dueDate: null });
     expect(on('Water plants every other friday')).toMatchObject({ title: 'Water plants every other friday', dueDate: null });

@@ -67,19 +67,20 @@ const nextWeekday = (targetDow, allowToday = false) => {
 
 const collapse = (text) => text.replace(/\s{2,}/g, ' ').trim();
 
+// Marks the place where something was taken out until closeUp has tidied it; a noncharacter, kept for inside use.
+const CUT = '\ufdd0';
+
 /**
- * Joins the text on both sides of what was taken out. A mark after it closes up
- * to the word before, or goes at the start of the line, and a comma that only
- * set it off goes with it: "milk, tomorrow." becomes "milk.".
+ * Joins the text on both sides of each CUT, all in one pass. A comma that only
+ * set off what was taken goes with it ("milk, tomorrow." becomes "milk."), and a
+ * mark after it closes up to the word before, or goes at the start of the line.
  */
-const closeUp = (before, after) => {
-  if (/^[)\],.;:!?]/.test(after)) {
-    before = before.replace(/\s+$/, '');
-    if (!before.trim()) after = after.replace(/^[,.;:!?]+/, '');
-  }
-  if (/,\s*$/.test(before) && /^\s*(?:[,.;:!?]|$)/.test(after)) before = before.replace(/,\s*$/, '');
-  return before + after;
-};
+const closeUp = (text) =>
+  text
+    .replace(/,[\s\ufdd0]*\ufdd0(?=[\s\ufdd0]*(?:[,.;:!?]|$))/g, '')
+    .replace(/^[\s\ufdd0]*\ufdd0[,.;:!?]+/, '')
+    .replace(/(?<![\s\ufdd0])[\s\ufdd0]*\ufdd0(?=[)\],.;:!?])/g, '')
+    .replace(/\ufdd0/g, '');
 
 /**
  * The date, or null when the day does not exist in that month: `new Date`
@@ -120,12 +121,11 @@ export function parseQuickTask(input) {
   }
 
   let text = ` ${input} `;
-  // Takes out every match `take` accepts, read first to last, cut last to first so the earlier places hold.
+  // Takes out every match `take` accepts, read first to last, and tidies the marks around them.
   const takeOut = (re, take) => {
-    for (const m of [...text.matchAll(re)].filter(take).reverse()) {
-      const start = m.index + m[1].length;
-      text = closeUp(text.slice(0, start), text.slice(m.index + m[0].length));
-    }
+    const cuts = new Set([...text.matchAll(re)].filter(take).map((m) => m.index));
+    if (!cuts.size) return;
+    text = closeUp(text.replace(re, (match, lead, ...rest) => (cuts.has(rest.find((a) => typeof a === 'number')) ? lead + CUT : match)));
   };
 
   // 1) Tags: #tag (letters, digits, dash, underscore)
@@ -137,11 +137,24 @@ export function parseQuickTask(input) {
 
   // 2) Priority: !high / !h / !1 (etc.) as a standalone token. p1 / p2 / p3 only
   // at the end, before at most a time and a closing mark: "read p1 of the contract" is about page 1.
+  const lastWords = new RegExp(`^(?:\\s+${TIME})?[.!?]*\\s*$`, 'i');
   const takePriority = () => {
-    takeOut(new RegExp(`(^|\\s)(![a-z0-9]+(?=\\s|$)|p[123](?=(?:\\s+(?:![a-z0-9]+|p[123]))*(?:\\s+${TIME})?[.!?]*\\s*$))`, 'gi'), (m) => {
+    // Whether only priority tokens, a time and closing marks follow each token, worked out from the last one back.
+    let atEnd = null;
+    const endsLine = (all) => {
+      const ends = [];
+      for (let i = all.length - 1; i >= 0; i -= 1) {
+        const from = all[i].index + all[i][0].length;
+        ends[i] = i === all.length - 1 ? lastWords.test(text.slice(from)) : !text.slice(from, all[i + 1].index).trim() && ends[i + 1];
+      }
+      return ends;
+    };
+    takeOut(/(^|\s)(![a-z0-9]+(?=\s|$)|p[123](?=[.!?]*(?:\s|$)))/gi, (m, i, all) => {
+      atEnd ??= endsLine(all);
       const mapped = PRIORITY_MAP[m[2].toLowerCase()];
-      if (mapped) result.priority = mapped;
-      return Boolean(mapped);
+      if (!mapped || (m[2][0] !== '!' && !atEnd[i])) return false;
+      result.priority = mapped;
+      return true;
     });
   };
   takePriority();
@@ -287,7 +300,7 @@ export function parseQuickTask(input) {
           before = before.replace(/\s+$/, '');
           after = after.replace(/^\s+/, '');
         }
-        text = closeUp(before, after);
+        text = closeUp(before + CUT + after);
         break;
       }
     }
