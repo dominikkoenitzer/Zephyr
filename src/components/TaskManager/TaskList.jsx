@@ -730,7 +730,7 @@ const TaskList = () => {
                               type="button"
                               aria-label={`Delete "${task.title}"`}
                               onClick={(e) => { moveFocusFromCompleted(task.id, e.currentTarget); deleteTaskWithUndo(task.id, task); }}
-                              className="rounded-full p-1.5 text-muted-foreground transition-opacity hover:text-destructive-strong focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100"
+                              className="rounded-full p-1.5 text-muted-foreground transition-opacity hover:text-destructive-strong focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:[@media(hover:hover)]:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
