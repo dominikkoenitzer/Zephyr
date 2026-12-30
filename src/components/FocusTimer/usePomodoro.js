@@ -11,6 +11,7 @@ import { longBreakDue as isLongBreakDue, nextStamp, stampOf } from '../../lib/ti
 import { useStoreValue } from '../../hooks/useStore';
 import { finishPhase, PRESETS_KEY, readPresets, savePresets, SELECTED_PRESET_KEY } from '../../services/focusTimer';
 import { warnStorageFull } from '../../lib/taskActions';
+import { shortcutKey } from '../../lib/utils';
 
 // Re-exported so the Focus page keeps importing it from here.
 export { formatTime };
@@ -623,7 +624,7 @@ export function usePomodoro() {
         return;
       }
 
-      switch (e.key.toLowerCase()) {
+      switch (shortcutKey(e)) {
         case 'r':
           e.preventDefault();
           resetTimer();

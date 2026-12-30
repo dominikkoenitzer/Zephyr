@@ -15,3 +15,12 @@ export function isComposing(event) {
 export function ignoreHeldEnter(event) {
   if (event.key === 'Enter' && event.repeat) event.preventDefault()
 }
+
+// The key a letter shortcut reads: the letter typed, or the physical key where the layout types a letter of another script.
+export function shortcutKey(event) {
+  const key = event.key || ''
+  if (/^\p{L}$/u.test(key) && !/\p{Script=Latin}/u.test(key) && /^Key[A-Z]$/.test(event.code || '')) {
+    return event.code.slice(3).toLowerCase()
+  }
+  return key.toLowerCase()
+}
