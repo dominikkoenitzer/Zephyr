@@ -4,6 +4,7 @@
 // session is logged, chimed and streaked whether or not Focus is open.
 import { toast } from 'sonner';
 import { localStorageService } from './localStorage';
+import { warnStorageFull } from '../lib/taskActions';
 import { notificationService } from './notificationService';
 import { DEFAULT_PRESETS, normalizePresetColor } from '../components/FocusTimer/presets';
 import { focusToday } from '../lib/dashboard';
@@ -280,7 +281,13 @@ export function finishPhase({
       duration: 8000,
       action: {
         label: 'Mark done',
-        onClick: () => localStorageService.updateTask(sessionTask.id, { completed: true }),
+        // The task as focused picks it among old tasks sharing its id; a refused write says so and keeps the notice.
+        onClick: (event) => {
+          if (localStorageService.updateTask(sessionTask.id, { completed: true }, sessionTask)) return;
+          if (!localStorageService.getTasks().some((t) => t.id === sessionTask.id)) return;
+          warnStorageFull();
+          event?.preventDefault();
+        },
       },
     });
   } else {
