@@ -160,6 +160,8 @@ export function usePomodoro() {
   const [expiredAt, setExpiredAt] = useState(restored.expiredAt);
   // The preset chosen while a focus session is under way, until the question about it is answered.
   const [askedPreset, setAskedPreset] = useState(null);
+  // A task arrived for while a focus session with time gone runs on another one, until that is answered.
+  const [askedTask, setAskedTask] = useState(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [editingPreset, setEditingPreset] = useState(null);
@@ -212,6 +214,7 @@ export function usePomodoro() {
     setExpiredAt(timer.expiredAt);
     // The question was about the timer shown until now.
     setAskedPreset(null);
+    setAskedTask(null);
     // The countdown anchors again, or it would run on to the end it had.
     setPhaseCount((n) => n + 1);
   };
@@ -248,6 +251,7 @@ export function usePomodoro() {
     setActedAt(next.actedAt);
     setExpiredAt(null);
     setAskedPreset(null);
+    setAskedTask(null);
     setSessionsCompleted(next.sessionsCompleted);
     setIsBreak(next.isBreak);
     setTimeLeft(next.timeLeft);
@@ -307,8 +311,15 @@ export function usePomodoro() {
 
     const linked = searchParams.get('task');
     const task = arrival?.task ?? (linked && localStorageService.getTasks().find((t) => t.id === linked));
+    const named = task?.title ? { id: task.id || null, title: task.title }
+      : searchParams.get('resume') === '1' ? localStorageService.getLastSession()?.task : null;
+    const other = named && sessionTask && (named.id || sessionTask.id ? named.id !== sessionTask.id : named.title !== sessionTask.title);
+    // Focus time already gone on another task is not handed to this one unasked.
+    const ask = other && !isBreak && (isRunning || timeLeft !== phaseTotal);
 
-    if (task?.title) {
+    if (ask) {
+      setAskedTask(named);
+    } else if (task?.title) {
       setSessionTask({
         id: task.id || null,
         title: task.title
@@ -324,8 +335,8 @@ export function usePomodoro() {
 
     // "Start a focus session" means focus: a break that is only waiting (not
     // under way) gives way to it. Every arrival starts the timer, not just the
-    // first one on this page.
-    if (searchParams.get('start') === '1') {
+    // first one on this page, except one that waits on the question above.
+    if (!ask && searchParams.get('start') === '1') {
       if (isBreak && !isRunning && timeLeft === phaseTotal) {
         setIsBreak(false);
         setLongBreak(false);
@@ -668,10 +679,23 @@ export function usePomodoro() {
     else switchPreset(at, presetId);
   };
 
-  /** Ends the session under way and takes the preset asked about. */
+  /** Ends the session under way and takes the preset or the task asked about. */
   const confirmPresetChange = () => {
     // A timer that was newer closed the question: it is not the session that was asked about.
-    if (followNewer() || !askedPreset) return;
+    if (followNewer()) return;
+    if (askedTask) {
+      const at = standing();
+      setAskedTask(null);
+      stampAct(at);
+      setSessionTask(askedTask);
+      startPhaseAt(chosenPreset(at).workTime);
+      setIsRunning(true);
+      setPhaseCount((n) => n + 1);
+      // The start the arrival asked for, as `start=1` gives it.
+      setHasAutoStarted(true);
+      return;
+    }
+    if (!askedPreset) return;
     setAskedPreset(null);
     switchPreset(standing(), askedPreset);
   };
@@ -833,8 +857,9 @@ export function usePomodoro() {
     currentPreset,
     handlePresetChange,
     askedPreset,
+    askedTask,
     confirmPresetChange,
-    keepSession: () => setAskedPreset(null),
+    keepSession: () => { setAskedPreset(null); setAskedTask(null); },
     handleCreatePreset,
     handleDeletePreset,
 

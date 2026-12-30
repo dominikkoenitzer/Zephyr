@@ -44,6 +44,7 @@ const PomodoroTimer = () => {
     currentPreset,
     handlePresetChange,
     askedPreset,
+    askedTask,
     confirmPresetChange,
     keepSession,
     handleCreatePreset,
@@ -395,8 +396,8 @@ const PomodoroTimer = () => {
           )}
         </section>
 
-        {/* Asked before another preset ends the session under way. Closing it any way keeps the session. */}
-        <Dialog open={askedPreset !== null} onOpenChange={keepSession}>
+        {/* Asked before another preset or another task ends the session under way. Closing it any way keeps the session. */}
+        <Dialog open={askedPreset !== null || askedTask !== null} onOpenChange={keepSession}>
           <DialogContent className="w-[95vw] sm:max-w-md">
             <DialogHeader>
               <DialogTitle>End this session?</DialogTitle>

@@ -16,7 +16,7 @@ import { localStorageService } from '../../services/localStorage';
 import { parseQuickTask } from '../../lib/quickParse';
 import { clearCompletedWithUndo, deleteTaskWithUndo, warnStorageFull } from '../../lib/taskActions';
 import {
-  TASK_GROUPS, TASK_VIEWS, TASK_VIEW_IDS, bucketOf, collectTags, countsByView, dueDayKey, filterActive, groupTasks, tagInUse,
+  TASK_GROUPS, TASK_VIEWS, TASK_VIEW_IDS, bucketOf, collectTags, countsByView, dueDayKey, filterActive, groupTasks, tagInUse, todayKey,
 } from '../../lib/taskFilters';
 import { useTasks } from '../../hooks/useStore';
 import { useScrollEdges } from '../../hooks/useScrollEdges';
@@ -168,6 +168,10 @@ const TaskList = () => {
       return;
     }
     localStorageService.saveOnboarding({ taskAdded: true });
+    // A filter that would hide the new task is dropped, view and tag each on its own, so it stays in sight.
+    if (!filterActive([added], { view }, todayKey()).length) chooseView('all');
+    // A saved tag no task carried any more must not wake up as a filter when this one brings it back.
+    if ((savedTag && !tagFilter) || !filterActive([added], { tag: tagFilter }).length) chooseTag('');
 
     // Keep the input focused so you can add several tasks in a row.
     setNewTask('');

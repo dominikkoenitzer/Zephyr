@@ -6,6 +6,19 @@ import { notificationService } from '../../services/notificationService';
 import { useGoTo } from '../../hooks/useGoTo';
 import { useStoreValue } from '../../hooks/useStore';
 import { ignoreHeldEnter } from '../../lib/utils';
+import { localStorageService } from '../../services/localStorage';
+import { tasksViewHref } from '../../lib/dashboard';
+import { bucketOf, todayKey } from '../../lib/taskFilters';
+
+// The list view that shows a task under each heading.
+const VIEW_OF_BUCKET = {
+  overdue: 'overdue',
+  today: 'today',
+  tomorrow: 'upcoming',
+  week: 'upcoming',
+  later: 'upcoming',
+  undated: 'undated',
+};
 
 const readNotifications = () => notificationService.getNotifications();
 const readSettings = () => notificationService.getSettings();
@@ -41,7 +54,12 @@ const NotificationCenter = ({ id, onClose }) => {
 
   const handleNotificationClick = (notification) => {
     if (notification.action && notification.action.type === 'navigate') {
-      navigate(notification.action.path);
+      // A reminder opens the view its task is in now, as a dashboard card does, so a remembered filter cannot hide it.
+      const taskId = notification.metadata?.taskId;
+      const task = notification.action.path === '/tasks' && taskId
+        ? localStorageService.getTasks().find((t) => t.id === taskId && !t.completed)
+        : null;
+      navigate(task ? tasksViewHref(VIEW_OF_BUCKET[bucketOf(task, todayKey())]) : notification.action.path);
       onClose();
     }
   };
