@@ -30,8 +30,12 @@ const dayKey = (date = new Date()) =>
 
 export const NOTIFICATIONS_KEY = STORAGE_KEYS.NOTIFICATIONS;
 
+// What the list shows and compares of an entry; a record or a list there cannot be printed or read as a date.
+const SHOWN_FIELDS = ['id', 'type', 'title', 'message', 'createdAt', 'dedupeKey'];
+
 /** The stored list must be records; a backup can bring in any shape. */
-const isNotification = (n) => n !== null && typeof n === 'object' && !Array.isArray(n);
+const isNotification = (n) =>
+  isPlainObject(n) && SHOWN_FIELDS.every((key) => n[key] == null || typeof n[key] !== 'object');
 
 export const isNotificationList = (value) => Array.isArray(value) && value.every(isNotification);
 
@@ -59,6 +63,18 @@ const newestOverdue = (all) => {
   });
 };
 
+/** The keys in a list and each task's last overdue day, gathered once, so a check of many tasks does not walk the list for each. */
+const announcedIn = (list) => {
+  const keys = new Set();
+  const lastDay = new Map();
+  list.forEach(({ dedupeKey }) => {
+    keys.add(dedupeKey);
+    const overdue = overdueOf(dedupeKey);
+    if (overdue && !(lastDay.get(overdue.task) >= overdue.day)) lastDay.set(overdue.task, overdue.day);
+  });
+  return { keys, lastDay };
+};
+
 class NotificationService {
   constructor() {
     this.checkInterval = null;
@@ -72,7 +88,7 @@ class NotificationService {
     this.chimedAt = 0;
     // Keys whose record storage refused, so a full storage does not chime them again on every poll.
     this.unsaved = new Set();
-    // While a due-date check runs: the list read once at its start and the keys it added, written once at its end.
+    // While a due-date check runs: the list read once at its start, what is announced in it, and the keys added, written once at its end.
     this.pass = null;
   }
 
@@ -87,6 +103,11 @@ class NotificationService {
         // A backup can bring in any shape; a section the readers cannot index falls back to its default.
         for (const section of ['tasks', 'timer']) {
           if (!isPlainObject(settings[section])) settings[section] = DEFAULT_SETTINGS[section];
+        }
+        // Compared with a number of days on every page; a record there would stop the whole app.
+        const { dueDateReminder } = settings.tasks;
+        if (dueDateReminder !== null && typeof dueDateReminder === 'object') {
+          settings.tasks = { ...settings.tasks, dueDateReminder: DEFAULT_SETTINGS.tasks.dueDateReminder };
         }
         return settings;
       }
@@ -191,12 +212,8 @@ class NotificationService {
     // collapsed two different tasks due on the same day into one alert.
     // An overdue reminder replaces the task's older ones when saved, so one kept for a later day keeps today quiet too.
     const overdue = overdueOf(dedupeKey);
-    const announced = (n) => {
-      if (n.dedupeKey === dedupeKey) return true;
-      const other = overdue && overdueOf(n.dedupeKey);
-      return !!other && other.task === overdue.task && other.day > overdue.day;
-    };
-    if (dedupeKey && (this.unsaved.has(dedupeKey) || notifications.some(announced))) return null;
+    const known = dedupeKey ? this.pass?.known ?? announcedIn(notifications) : null;
+    if (dedupeKey && (this.unsaved.has(dedupeKey) || known.keys.has(dedupeKey) || known.lastDay.get(overdue?.task) > overdue?.day)) return null;
 
     if (!dedupeKey) {
       const isDuplicate = notifications.some(
@@ -211,7 +228,10 @@ class NotificationService {
     }
 
     notifications.unshift(notification);
-    if (this.pass) this.pass.added.push(dedupeKey);
+    if (this.pass) {
+      this.pass.added.push(dedupeKey);
+      this.pass.known.keys.add(dedupeKey);
+    }
     else if (!this.saveNotifications(notifications) && dedupeKey) this.unsaved.add(dedupeKey);
 
     // Play sound if enabled
@@ -391,25 +411,36 @@ class NotificationService {
     today.setHours(0, 0, 0, 0);
     const todayKey = dayKey(today);
 
-    this.pass = { list: this.readStored(), added: [] };
+    const list = this.readStored();
+    this.pass = { list, known: announcedIn(list), added: [] };
     try {
       this.remindDue(tasks, today, todayKey, settings);
     } finally {
-      const { list, added } = this.pass;
+      const { added } = this.pass;
       this.pass = null;
-      if (added.length && !this.saveNotifications(list)) this.saveOneByOne(list, added);
+      if (added.length && !this.saveNotifications(list)) this.saveThoseThatFit(list, added.length);
     }
   }
 
-  /** A refused write of the whole pass falls back to one reminder at a time, so those that fit are still kept. */
-  saveOneByOne(list, added) {
-    const kept = list.slice(added.length);
-    list.slice(0, added.length).reverse().forEach((notification) => {
-      kept.unshift(notification);
-      if (this.saveNotifications(kept)) return;
-      kept.shift();
-      if (notification.dedupeKey) this.unsaved.add(notification.dedupeKey);
-    });
+  /**
+   * After a refused write of the whole pass, as many of its reminders as fit are kept, the shortest first.
+   * Their number is found by halving: a write for each one froze the page when a list held thousands.
+   */
+  saveThoseThatFit(list, added) {
+    const kept = list.slice(added);
+    const waiting = list.slice(0, added).reverse()
+      .map((n) => ({ n, size: JSON.stringify(n).length }))
+      .sort((a, b) => a.size - b.size)
+      .map(({ n }) => n);
+    let fit = 0;
+    let refused = waiting.length;
+    while (refused - fit > 1) {
+      const tried = Math.floor((fit + refused) / 2);
+      const chosen = new Set(waiting.slice(0, tried));
+      if (this.saveNotifications([...list.slice(0, added).filter((n) => chosen.has(n)), ...kept])) fit = tried;
+      else refused = tried;
+    }
+    waiting.slice(fit).forEach(({ dedupeKey }) => dedupeKey && this.unsaved.add(dedupeKey));
   }
 
   /** One reminder for each due task, added to the list of the check under way. */

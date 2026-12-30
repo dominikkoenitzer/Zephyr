@@ -331,7 +331,7 @@ const TaskList = () => {
   const renderTask = (task) => {
     const due = formatDate(task.dueDate);
     const overdue = isOverdue(task.dueDate);
-    const priority = PRIORITY_TEXT[task.priority];
+    const priority = Object.hasOwn(PRIORITY_TEXT, task.priority) ? PRIORITY_TEXT[task.priority] : null;
     const meta = (
       <>
                 {priority && (

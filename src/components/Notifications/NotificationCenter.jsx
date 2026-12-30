@@ -20,6 +20,9 @@ const VIEW_OF_BUCKET = {
   undated: 'undated',
 };
 
+// A path the app itself writes, such as /tasks; a backup can bring in any text, also the address of another site.
+const appPath = (path) => (typeof path === 'string' && /^\/[a-z]*$/.test(path) ? path : '/');
+
 const readNotifications = () => notificationService.getNotifications();
 const readSettings = () => notificationService.getSettings();
 
@@ -59,7 +62,7 @@ const NotificationCenter = ({ id, onClose }) => {
       const task = notification.action.path === '/tasks' && taskId
         ? localStorageService.getTasks().find((t) => t.id === taskId && !t.completed)
         : null;
-      navigate(task ? tasksViewHref(VIEW_OF_BUCKET[bucketOf(task, todayKey())]) : notification.action.path);
+      navigate(task ? tasksViewHref(VIEW_OF_BUCKET[bucketOf(task, todayKey())]) : appPath(notification.action.path));
       onClose();
     }
   };

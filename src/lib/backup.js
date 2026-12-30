@@ -89,10 +89,17 @@ const parseJson = (value) => {
 const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 const isText = (value) => typeof value === 'string';
 
+// The app prints, compares or reads these as dates and numbers; a record or a list there stops the page that shows it.
+const areSingle = (record, keys) => keys.every((key) => record[key] == null || typeof record[key] !== 'object');
+const TASK_FIELDS = ['priority', 'completedAt', 'createdAt', 'updatedAt'];
+const SESSION_FIELDS = ['id', 'date', 'duration', 'type'];
+const LAST_SESSION_FIELDS = ['presetId', 'duration', 'completedAt'];
+
 // The task readers call list and text methods on the tags, the title and the description.
 const isReadableTask = (task) =>
   isObject(task) &&
   isText(task.id) &&
+  areSingle(task, TASK_FIELDS) &&
   (task.tags == null || (Array.isArray(task.tags) && task.tags.every(isText))) &&
   (task.title == null || isText(task.title)) &&
   (task.description == null || isText(task.description));
@@ -114,6 +121,7 @@ function hasReadableData(data) {
     const parsed = typeof tasks === 'string' ? parseJson(tasks) : { ok: false };
     if (!parsed.ok || !isObject(parsed.value) || !Array.isArray(parsed.value.tasks)) return false;
     if (!parsed.value.tasks.every(isReadableTask)) return false;
+    if (!readTaskRecord(tasks).cleared.every((entry) => areSingle(entry, ['clearedAt', 'completedAt']))) return false;
   }
   const notifications = data[NOTIFICATIONS_KEY];
   if (notifications !== undefined) {
@@ -124,7 +132,7 @@ function hasReadableData(data) {
   if (sessions !== undefined) {
     const parsed = typeof sessions === 'string' ? parseJson(sessions) : { ok: false };
     if (!parsed.ok || !Array.isArray(parsed.value)) return false;
-    if (!parsed.value.every((session) => isObject(session) && hasTextTitle(session.task))) return false;
+    if (!parsed.value.every((session) => isObject(session) && areSingle(session, SESSION_FIELDS) && hasTextTitle(session.task))) return false;
   }
   // The streak is counted by its number and compared by its last day.
   const streak = data[STORAGE_KEYS.FOCUS_STREAK];
@@ -137,7 +145,7 @@ function hasReadableData(data) {
   }
   // Resume hands the last session's task to the timer, whose title the sidebar and Home show.
   const last = parseJson(data[STORAGE_KEYS.LAST_SESSION]);
-  if (last.ok && isObject(last.value) && !hasTextTitle(last.value.task)) return false;
+  if (last.ok && isObject(last.value) && !(areSingle(last.value, LAST_SESSION_FIELDS) && hasTextTitle(last.value.task))) return false;
   const settings = data[STORAGE_KEYS.SETTINGS];
   if (settings !== undefined) {
     const parsed = typeof settings === 'string' ? parseJson(settings) : { ok: false };
@@ -147,11 +155,12 @@ function hasReadableData(data) {
   if (prefs !== undefined) {
     const parsed = typeof prefs === 'string' ? parseJson(prefs) : { ok: false };
     if (!parsed.ok || !isObject(parsed.value)) return false;
+    if (!areSingle(parsed.value, ['taskView', 'taskTag'])) return false;
   }
-  // The Focus page shows each preset's name.
+  // The Focus page shows each preset's name and counts with its lengths.
   const presets = parseJson(data[PRESETS_KEY]);
   if (presets.ok && Array.isArray(presets.value)) {
-    if (presets.value.some((p) => isObject(p) && p.name != null && typeof p.name !== 'string')) return false;
+    if (presets.value.some((p) => isObject(p) && !(areSingle(p, ['id', ...EDITABLE_PRESET_FIELDS]) && (p.name == null || isText(p.name))))) return false;
   }
   return true;
 }
