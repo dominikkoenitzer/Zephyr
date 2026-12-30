@@ -14,6 +14,7 @@ const { default: PomodoroTimer } = await import('./PomodoroTimer');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const DESKTOP = { width: 1280, hover: true };
+const TOUCH_LAPTOP = { width: 1280, hover: true, touch: true };
 const TABLET_WIDE = { width: 1024, hover: false };
 const PHONE = { width: 390, hover: false };
 
@@ -52,6 +53,7 @@ describe('preset actions on a touch tablet', () => {
   it.each(['Edit Mine', 'Delete Mine', 'Edit Pomodoro'])('shows one %s button a finger can press', (label) => {
     expect(reachable(label)).toHaveLength(1);
     expect(reachable(label, TABLET_WIDE)).toHaveLength(1);
+    expect(reachable(label, TOUCH_LAPTOP)).toHaveLength(1);
   });
 
   it('keeps the mouse screen showing them only on hover, and the phone showing one of each', () => {

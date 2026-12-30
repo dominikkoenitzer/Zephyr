@@ -412,14 +412,15 @@ const TaskList = () => {
             )}
           </div>
 
-          {/* Meta and actions share one slot: the meta fades out as the actions
-              fade in, so the row never reflows under the cursor. */}
-          <div className="relative hidden shrink-0 sm:block">
-            <span className="flex items-center gap-1.5 text-[12px] font-semibold leading-6 tabular-nums transition-opacity duration-150 sm:group-hover/row:opacity-0 sm:group-focus-within/row:opacity-0">
+          {/* With a mouse alone, meta and actions share one slot: the meta fades out as
+              the actions fade in, so the row never reflows under the cursor. Where a
+              finger can tap, both are in sight side by side. */}
+          <div className="relative hidden shrink-0 sm:flex sm:items-start sm:gap-2">
+            <span className="flex items-center gap-1.5 text-[12px] font-semibold leading-6 tabular-nums transition-opacity duration-150 sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:group-hover/row:opacity-0 sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:group-focus-within/row:opacity-0">
               {meta}
             </span>
 
-            <div className="pointer-events-none absolute -top-1 right-0 hidden items-center gap-1 opacity-0 transition-opacity duration-150 sm:flex sm:group-hover/row:pointer-events-auto sm:group-hover/row:opacity-100 sm:group-focus-within/row:pointer-events-auto sm:group-focus-within/row:opacity-100">
+            <div className="-mt-1 flex items-center gap-1 transition-opacity duration-150 sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:pointer-events-none sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:absolute sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:top-0 sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:right-0 sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:opacity-0 sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:group-hover/row:pointer-events-auto sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:group-hover/row:opacity-100 sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:group-focus-within/row:pointer-events-auto sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:group-focus-within/row:opacity-100">
               <button
                 type="button"
                 aria-label={`Start a focus session on "${task.title}"`}

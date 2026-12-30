@@ -58,4 +58,11 @@ describe('TaskList on a touch tablet', () => {
     // The browser sets hover before it looks where a tap lands, so a button hidden until hover would still be pressed.
     expect(seenAndTappable(completedDelete(), TOUCH_LAPTOP)).toEqual({ seen: true, tappable: true });
   });
+
+  it.each(['Start a focus session on', 'Edit', 'Delete'])('shows the %s button of an open task wherever a finger can tap it', (action) => {
+    const button = [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === `${action} "Water the plants"`);
+    expect(seenAndTappable(button)).toEqual({ seen: true, tappable: true });
+    expect(seenAndTappable(button, TOUCH_LAPTOP)).toEqual({ seen: true, tappable: true });
+    expect(seenAndTappable(button, DESKTOP)).toEqual({ seen: false, tappable: false });
+  });
 });
