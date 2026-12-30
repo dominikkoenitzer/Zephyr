@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import NotificationCenter from './NotificationCenter';
@@ -12,8 +12,10 @@ let root;
 let path;
 const onClose = vi.fn();
 
-const Where = () => {
-  path = useLocation().pathname;
+const keepPath = (next) => { path = next; };
+const Where = ({ onPath }) => {
+  const now = useLocation().pathname;
+  useEffect(() => onPath(now), [now, onPath]);
   return null;
 };
 
@@ -25,7 +27,7 @@ const openPanel = () => {
     root.render(
       <MemoryRouter initialEntries={['/tasks']}>
         <NotificationCenter onClose={onClose} />
-        <Where />
+        <Where onPath={keepPath} />
       </MemoryRouter>
     );
   });
