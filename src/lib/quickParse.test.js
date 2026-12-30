@@ -377,3 +377,12 @@ describe('parseQuickTask: a date next to punctuation', () => {
     expect(on('Run march 3 km.')).toMatchObject({ title: 'Run march 3 km.', dueDate: null });
   });
 });
+
+describe('parseQuickTask: a fraction of something', () => {
+  it('keeps "3/4 inch" as an amount', () => {
+    expect(parseQuickTask('cut 3/4 inch board')).toMatchObject({ title: 'cut 3/4 inch board', dueDate: null });
+    expect(parseQuickTask('cut 1/2 inches off')).toMatchObject({ title: 'cut 1/2 inches off', dueDate: null });
+    expect(parseQuickTask('Renew lease 6/1 of next year').dueDate).toMatch(/-06-01$/);
+    expect(parseQuickTask('Party 12/25 in Rome').dueDate).toMatch(/-12-25$/);
+  });
+});

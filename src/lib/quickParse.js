@@ -20,7 +20,7 @@ const SHORT_DAY = `(?:${Object.keys(WEEKDAY_ALIASES).join('|')})`;
 // A clock time as timeOfDay reads it: "3pm", "at 3:30 pm", "15:30".
 const TIME = '(?:at\\s+)?(?:\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)|\\d{1,2}:[0-5]\\d)';
 // Units that follow an amount like "1/2".
-const UNIT = '(?:kg|g|l|ml|cups?|tsp|tbsp|lb|oz|m|km|cm|h|min|x)';
+const UNIT = '(?:kg|g|l|ml|cups?|tsp|tbsp|lb|oz|m|km|cm|mm|inch|inches|ft|h|min|x)';
 // A date may stand in brackets or before a mark: "(tomorrow)", "friday:".
 const LEAD = '(^|\\s|(?<!\\S)[(\\[])';
 const END = '(?=[)\\],.;:!?]*(?:\\s|$))';
