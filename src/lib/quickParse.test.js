@@ -518,6 +518,14 @@ describe('parseQuickTask: a date word inside a longer phrase', () => {
     expect(on('Meet 5 to 6 march')).toMatchObject({ title: 'Meet 5 to 6 march', dueDate: null });
   });
 
+  it('does not take a word that only starts like a day for the other end of a span', () => {
+    expect(on("Send report tomorrow, today's data")).toMatchObject({ title: "Send report, today's data", dueDate: '2026-12-31' });
+    expect(on("Review tomorrow and today's notes")).toMatchObject({ title: "Review and today's notes", dueDate: '2026-12-31' });
+    expect(on('Pack friday, sun cream')).toMatchObject({ title: 'Pack, sun cream', dueDate: '2027-01-01' });
+    expect(on('Gym tomorrow and sat nav fix')).toMatchObject({ title: 'Gym and sat nav fix', dueDate: '2026-12-31' });
+    expect(on('Gym monday or sat')).toMatchObject({ title: 'Gym monday or sat', dueDate: null });
+  });
+
   it('reads a long pasted line in good time', () => {
     const started = Date.now();
     parseQuickTask('monday or tuesday '.repeat(4000));

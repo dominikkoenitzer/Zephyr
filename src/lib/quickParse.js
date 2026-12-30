@@ -26,8 +26,9 @@ const JOIN = `(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|
 const countsWord = (free = JOIN) => `\\s+(?!(?:${free})(?![a-z]))[a-z\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff]`;
 // A word that can start a date, and the words that join two of them into a span or a choice.
 const DAY_NAME = `(?:${WEEKDAYS.join('|')}|${SHORT_DAY}|today|tonight|tomorrow|tmrw|tmr)(?![a-z])`;
-// A date that starts here: "friday", "next week", "aug 29", "6 march", "12/26".
-const DATE_AHEAD = `(?:(?:next\\s+)?${DAY_NAME}|next\\s+week(?![a-z])|${MONTH_WORD}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?![\\d/:a-z])|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_WORD}(?![a-z])|\\d{1,2}\\/\\d{1,2}(?![\\d/:])|\\d{4}-\\d{2}-\\d{2})`;
+// A date that starts here: "friday", "next week", "aug 29", "6 march", "12/26"; not "today's" or "sat nav".
+const DAY_AHEAD = `(?:(?:${WEEKDAYS.join('|')}|today|tonight|tomorrow|tmrw|tmr)(?![a-z'\u2019])|${SHORT_DAY}(?![a-z'\u2019])(?!\\s+[a-z]))`;
+const DATE_AHEAD = `(?:(?:next\\s+)?${DAY_AHEAD}|next\\s+week(?![a-z])|${MONTH_WORD}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?![\\d/:a-z])|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_WORD}(?![a-z])|\\d{1,2}\\/\\d{1,2}(?![\\d/:])|\\d{4}-\\d{2}-\\d{2})`;
 // A date that ends here: "monday", "next week", "aug 25", "6 march", "12/25".
 const DATE_BEHIND = `(?:${DAY_NAME}|week(?![a-z])|${MONTH_WORD}(?![a-z])|${MONTH_WORD}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|\\d{4}-\\d{2}-\\d{2})`;
 const SPAN = '(?:to|or|and|through|thru|till|until|-|\u2013)';
