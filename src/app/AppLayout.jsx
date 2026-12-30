@@ -73,10 +73,8 @@ function AppLayout() {
   const paletteBackRef = useRef(null);
   const openPalette = useCallback(() => {
     // Opened over the keyboard map, whose buttons go with it: the palette goes back where the map would have.
-    if (shortcutsOpen) {
-      paletteBackRef.current = shortcutsBackRef.current;
-      shortcutsBackRef.current = null;
-    }
+    paletteBackRef.current = shortcutsOpen ? shortcutsBackRef.current : null;
+    if (shortcutsOpen) shortcutsBackRef.current = null;
     setShortcutsOpen(false);
     setPaletteOpen(true);
   }, [shortcutsOpen]);
