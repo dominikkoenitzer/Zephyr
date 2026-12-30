@@ -509,6 +509,15 @@ describe('parseQuickTask: a date word inside a longer phrase', () => {
     expect(on('Pay rent aug 25 and 26')).toMatchObject({ title: 'Pay rent aug 25 and 26', dueDate: null });
   });
 
+  it('does not take a time, an amount or a numbered label beside a date for the other end of a span', () => {
+    expect(on('Work late 12/31 until 9pm')).toMatchObject({ title: 'Work late until 9pm', dueDate: '2026-12-31' });
+    expect(on('Race aug 5 - 10k')).toMatchObject({ title: 'Race - 10k', dueDate: '2027-08-05' });
+    expect(on('Sale 11/27 - 50% off')).toMatchObject({ title: 'Sale - 50% off', dueDate: '2027-11-27' });
+    expect(on('Sprint 3 - 12/25')).toMatchObject({ title: 'Sprint 3 -', dueDate: '2027-12-25' });
+    expect(on('Chapter 3 - 5 aug')).toMatchObject({ title: 'Chapter 3 -', dueDate: '2027-08-05' });
+    expect(on('Meet 5 to 6 march')).toMatchObject({ title: 'Meet 5 to 6 march', dueDate: null });
+  });
+
   it('reads a long pasted line in good time', () => {
     const started = Date.now();
     parseQuickTask('monday or tuesday '.repeat(4000));

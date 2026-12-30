@@ -237,12 +237,13 @@ export function parseQuickTask(input) {
   // After "every" or "each" it is a repeat, and tasks do not repeat: "every other friday".
   const otherDay = (m) => /(?:^|\s)(?:after|day\s+before|(?:every|each)(?:\s+other)?)\s+[([]?$/i.test(nearBefore(m));
   // One end of a span, a choice or a list: "from monday to friday", "monday or tuesday", "5 to 6 march".
-  // A bare number counts as the other end only beside a date that starts or ends with a number.
+  // A bare number counts as the other end only beside a date that starts or ends with a number,
+  // standing alone ("5 to 6 march", "aug 25 and 26"): "until 9pm", "- 10k" and "sprint 3 - 12/25" are no spans.
   const spanBefore = new RegExp(`(?:^|\\s)(?:${DATE_BEHIND}\\s+${SPAN}|${DAY_NAME},)\\s+[([]?$`, 'i');
-  const numberBefore = new RegExp(`(?:^|\\s)\\d{1,2}(?:st|nd|rd|th)?\\s+${SPAN}\\s+[([]?$`, 'i');
+  const numberBefore = new RegExp(`(?:^|\\s)\\d{1,2}(?:st|nd|rd|th)?\\s+(?:to|or|and|through|thru|till|until)\\s+[([]?$`, 'i');
   const repeat = '(?:(?:every|each)\\s+(?:other\\s+)?)?';
   const spanAfter = new RegExp(`^[)\\]]?\\s+${SPAN}\\s+${repeat}${DATE_AHEAD}`, 'i');
-  const numberAfter = new RegExp(`^\\s+${SPAN}\\s+\\d{1,2}(?:st|nd|rd|th)?(?![\\d/:])(?!${countsWord()})`, 'i');
+  const numberAfter = new RegExp(`^\\s+${SPAN}\\s+\\d{1,2}(?:st|nd|rd|th)?(?=[)\\],.;!?]*(?:\\s|$))(?!${countsWord()})`, 'i');
   const listAfter = new RegExp(`^,\\s*${DATE_AHEAD}`, 'i');
   const inSpan = (m) => {
     const before = nearBefore(m);
@@ -251,7 +252,7 @@ export function parseQuickTask(input) {
     return (
       /(?:^|\s)(?:from|between)\s+[([]?$/i.test(before) ||
       spanBefore.test(before) ||
-      (/^\d/.test(date) && numberBefore.test(before)) ||
+      (/^\d{1,2}(?:st|nd|rd|th)?\s+[a-z]/i.test(date) && numberBefore.test(before)) ||
       spanAfter.test(after) ||
       (/\d$/.test(date) && numberAfter.test(after)) ||
       (/[a-z]$/i.test(date) && listAfter.test(after))
