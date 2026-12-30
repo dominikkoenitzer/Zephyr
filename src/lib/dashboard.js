@@ -91,8 +91,17 @@ export const barHeights = (days) => {
 export const dashboardStats = (tasks, sessions, now = new Date(), cleared = []) => {
   const today = toDayKey(now);
   const start = weekStart(now).getTime();
+  // Next Monday by the calendar, so a date after this week, left by a clock that ran ahead, is not counted.
+  const nextWeek = weekStart(now);
+  nextWeek.setDate(nextWeek.getDate() + 7);
+  nextWeek.setHours(0, 0, 0, 0);
+  const end = nextWeek.getTime();
+  const inWeek = (date) => {
+    const time = new Date(date).getTime();
+    return time >= start && time < end;
+  };
   const active = tasks.filter((t) => !t.completed);
-  const weekSessions = sessions.filter((s) => isWork(s) && new Date(s.date).getTime() >= start);
+  const weekSessions = sessions.filter((s) => isWork(s) && inWeek(s.date));
   const listed = new Set(tasks.map((t) => t.id));
   const finished = [...tasks.filter((t) => t.completed), ...cleared.filter((c) => !listed.has(c.id))];
 
@@ -102,9 +111,7 @@ export const dashboardStats = (tasks, sessions, now = new Date(), cleared = []) 
     overdue: active.filter((t) => bucketOf(t, today) === 'overdue').length,
     done: finished.length,
     total: tasks.length,
-    doneThisWeek: finished.filter(
-      (t) => t.completedAt && new Date(t.completedAt).getTime() >= start
-    ).length,
+    doneThisWeek: finished.filter((t) => t.completedAt && inWeek(t.completedAt)).length,
     focusMinutes: Math.round(weekSessions.reduce((sum, s) => sum + (Number(s.duration) || 0), 0) / 60),
     sessions: weekSessions.length,
   };
