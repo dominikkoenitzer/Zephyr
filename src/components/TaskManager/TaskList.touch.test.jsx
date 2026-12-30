@@ -9,6 +9,7 @@ import { seenAndTappable } from '../../touch-screen.testkit';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const DESKTOP = { width: 1280, hover: true };
+const TOUCH_LAPTOP = { width: 1280, hover: true, touch: true };
 const PHONE = { width: 390, hover: false };
 
 let container;
@@ -51,5 +52,10 @@ describe('TaskList on a touch tablet', () => {
   it('keeps that button hidden until hover on a mouse screen, and shown on a phone', () => {
     expect(seenAndTappable(completedDelete(), DESKTOP).seen).toBe(false);
     expect(seenAndTappable(completedDelete(), PHONE)).toEqual({ seen: true, tappable: true });
+  });
+
+  it('is in sight on a laptop with a touch screen, where a finger could tap it', () => {
+    // The browser sets hover before it looks where a tap lands, so a button hidden until hover would still be pressed.
+    expect(seenAndTappable(completedDelete(), TOUCH_LAPTOP)).toEqual({ seen: true, tappable: true });
   });
 });

@@ -12,13 +12,14 @@ const compiler = await compile('@import "tailwindcss";', {
 });
 
 /** A tablet held in the hand: no hover, no fine pointer, 820 px wide, nothing focused. */
-const TABLET = { width: 820, hover: false };
+const TABLET = { width: 820, hover: false, touch: true };
 
 const mediaHolds = (query, screen) =>
   query.split(/\s+and\s+/).every((part) => {
     const p = part.replace(/[()\s]/g, '');
     if (p === 'hover:hover') return screen.hover;
     if (p === 'hover:none') return !screen.hover;
+    if (p === 'notany-pointer:coarse') return !screen.touch;
     const min = p.match(/^width>=([\d.]+)rem$/);
     if (min) return screen.width >= Number(min[1]) * 16;
     const max = p.match(/^width<([\d.]+)rem$/);

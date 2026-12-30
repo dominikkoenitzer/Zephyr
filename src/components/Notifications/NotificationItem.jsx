@@ -96,7 +96,7 @@ const NotificationItem = ({ notification, onRead, onDelete, onClick }) => {
         aria-label={`Delete notification: ${notification.title}`}
         data-notification-delete=""
         onKeyDown={ignoreHeldEnter}
-        className="h-6 w-6 sm:h-7 sm:w-7 opacity-100 sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity shrink-0"
+        className="h-6 w-6 sm:h-7 sm:w-7 opacity-100 sm:[@media(hover:hover)_and_(not_(any-pointer:coarse))]:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity shrink-0"
         onClick={(e) => {
           e.stopPropagation();
           onDelete(notification.id);
