@@ -231,8 +231,8 @@ export function usePomodoro() {
     if (newer) takeOver(newer);
     return newer;
   };
-  /** Lets go of the session when another tab deleted all data: the page stands as on a first visit, newer than anything stored. */
-  const forget = () => takeOver({ ...freshTimer(), actedAt: stampNow(actedAt) });
+  /** Lets go of the session when another tab deleted all data: the page stands as on a first visit, unless a newer timer was stored since. */
+  const forget = () => followNewer() || takeOver({ ...freshTimer(), actedAt: stampNow(actedAt) });
   // Read by the effects below, which must not run again on every render.
   const followNewerRef = useRef(followNewer);
   const forgetRef = useRef(forget);

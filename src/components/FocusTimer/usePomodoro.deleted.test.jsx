@@ -182,3 +182,22 @@ describe('all data deleted in another tab', () => {
     expect(logged()).toHaveLength(1);
   });
 });
+
+describe('a deletion heard late', () => {
+  it('leaves alone a session another tab started after it', () => {
+    const a = openOnLetter();
+    seconds(600);
+    wipeAllData();
+    const late = events;
+    events = [];
+    // Tab a was asleep: meanwhile another tab started a fresh session, and only then does a hear of the deletion.
+    const fresh = { timeLeft: 1500, isRunning: true, isBreak: false, pomodorosCompleted: 0, workTime: 1500, breakTime: 300, longBreakTime: 900, sessionTotal: 1500, longBreak: false, focusTask: null, actedAt: Date.now() };
+    localStorageService.saveTimerState(fresh);
+    events = late;
+    deliver();
+    expect([a.timer.isRunning, a.timer.sessionTask, a.timer.timeLeft]).toEqual([true, null, 1500]);
+    expect(stored()).toMatchObject({ isRunning: true, focusTask: null, actedAt: fresh.actedAt });
+    seconds(1501);
+    expect(logged()).toEqual([[1500, null]]);
+  });
+});
