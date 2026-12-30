@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { shortcutKey } from '../lib/utils';
 
 const TYPING_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 
@@ -88,7 +89,7 @@ export function useAppShortcuts(handlers) {
       if (isFullScreenTimerOpen() || isNotificationPanelOpen()) return;
 
       // ⌘K / Ctrl+K works even inside a text field. That is the point of it.
-      if (mod && !event.altKey && event.key.toLowerCase() === 'k') {
+      if (mod && !event.altKey && shortcutKey(event) === 'k') {
         event.preventDefault();
         clearChord();
         h.onOpenPalette();
@@ -99,7 +100,7 @@ export function useAppShortcuts(handlers) {
       if (mod || event.altKey || event.repeat) return;
       if (isTyping(event.target) || isOverlayOpen()) return;
 
-      const key = event.key;
+      const key = shortcutKey(event);
 
       if (chord === 'g') {
         const routes = {
@@ -110,7 +111,7 @@ export function useAppShortcuts(handlers) {
           '?': '/help',
           '/': '/help',
         };
-        const path = routes[key.toLowerCase()];
+        const path = routes[key];
         clearChord();
         if (path) {
           event.preventDefault();
@@ -132,7 +133,7 @@ export function useAppShortcuts(handlers) {
           break;
       }
 
-      switch (key.toLowerCase()) {
+      switch (key) {
         case 'g':
           armChord();
           break;

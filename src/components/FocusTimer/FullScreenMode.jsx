@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Pause, Play, RotateCcw, SkipForward, X } from 'lucide-react';
 import { WindLines } from '../ui/night-surface';
 import SunDial from './SunDial';
+import { ignoreHeldEnter } from '../../lib/utils';
 
 const roundControl =
   'flex h-14 w-14 items-center justify-center rounded-full bg-hero-foreground/10 text-hero-foreground transition-colors hover:bg-hero-foreground/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sun';
@@ -90,6 +91,7 @@ const FullScreenMode = ({
             ref={toggleRef}
             type="button"
             onClick={onToggle}
+            onKeyDown={ignoreHeldEnter}
             aria-label={isRunning ? 'Pause timer' : 'Start timer'}
             title={isRunning ? 'Pause (Space)' : 'Start (Space)'}
             className="flex h-20 w-20 items-center justify-center rounded-full bg-hero-foreground text-hero-to shadow-lg transition-transform hover:scale-105 active:scale-95 focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-sun/60"

@@ -5,7 +5,7 @@ import {
   Check, Plus, Trash2, Edit2, ArrowRight,
   Timer as TimerIcon, Sparkles,
 } from 'lucide-react';
-import { cn, isComposing } from '../../lib/utils';
+import { cn, ignoreHeldEnter, isComposing } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { CalendarPicker } from '../ui/calendar-picker';
 import { Input } from '../ui/input';
@@ -366,6 +366,7 @@ const TaskList = () => {
             data-task-check={task.id}
             ref={(el) => { if (el) checkRefs.current.set(task.id, el); }}
             onClick={(e) => { e.stopPropagation(); moveFocusFrom(task.id, e.currentTarget); toggleTask(task); }}
+            onKeyDown={ignoreHeldEnter}
             className="group/check flex h-6 w-6 shrink-0 items-center justify-center rounded-[9px] bg-accent text-primary-foreground shadow-[inset_0_0_0_1.5px_hsl(var(--foreground)/0.12)] transition-[background-color,box-shadow,transform] active:scale-90 hover:bg-primary hover:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
           >
             <Check className="h-3 w-3 opacity-0 transition-opacity group-hover/check:opacity-100" strokeWidth={3.5} />
@@ -430,6 +431,7 @@ const TaskList = () => {
               </button>
               <button
                 type="button"
+                onKeyDown={ignoreHeldEnter}
                 aria-label={`Edit "${task.title}"`}
                 onClick={(e) => { e.stopPropagation(); openEditor(task); }}
                 className={cn(roundAction, 'hover:text-foreground')}
@@ -720,6 +722,7 @@ const TaskList = () => {
                               aria-label={`Mark "${task.title}" not complete`}
                               data-completed-check={task.id}
                               onClick={(e) => { moveFocusFromCompleted(task.id, e.currentTarget); toggleTask(task); }}
+                              onKeyDown={ignoreHeldEnter}
                               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[9px] bg-primary text-primary-foreground transition-opacity hover:opacity-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                             >
                               <Check className="h-3 w-3" strokeWidth={3.5} />
@@ -775,7 +778,7 @@ const TaskList = () => {
               className="space-y-5 py-2"
               onKeyDown={(e) => {
                 // Enter in a text field (or Ctrl/Cmd+Enter anywhere) saves.
-                if (isComposing(e)) return;
+                if (isComposing(e) || e.repeat) return;
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target.tagName === 'INPUT')) {
                   e.preventDefault();
                   saveEdit();

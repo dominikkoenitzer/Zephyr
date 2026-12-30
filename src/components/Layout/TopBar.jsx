@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Bell, Monitor, Moon, Search, Sun } from 'lucide-react';
-import { cn, isComposing } from '../../lib/utils';
+import { cn, ignoreHeldEnter, isComposing } from '../../lib/utils';
 import NotificationCenter from '../Notifications/NotificationCenter';
 import { notificationService } from '../../services/notificationService';
 import { CHANGE_EVENT } from '../../services/localStorage';
@@ -134,6 +134,7 @@ function TopBar({ onSearchClick }) {
               ref={bellRef}
               type="button"
               onClick={() => setShowNotifications(!showNotifications)}
+              onKeyDown={ignoreHeldEnter}
               className={roundButton}
               aria-expanded={showNotifications}
               aria-controls={notificationPanelId}

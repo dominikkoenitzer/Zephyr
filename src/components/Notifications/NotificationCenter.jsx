@@ -5,6 +5,7 @@ import NotificationItem from './NotificationItem';
 import { notificationService } from '../../services/notificationService';
 import { useGoTo } from '../../hooks/useGoTo';
 import { useStoreValue } from '../../hooks/useStore';
+import { ignoreHeldEnter } from '../../lib/utils';
 
 const readNotifications = () => notificationService.getNotifications();
 const readSettings = () => notificationService.getSettings();
@@ -97,6 +98,7 @@ const NotificationCenter = ({ id, onClose }) => {
               onClose();
             }}
             ref={settingsRef}
+            onKeyDown={ignoreHeldEnter}
             aria-label="Notification settings"
             className="h-7 w-7 sm:h-8 sm:w-8"
           >
