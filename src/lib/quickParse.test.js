@@ -422,3 +422,24 @@ describe('parseQuickTask: a number that counts the word after it', () => {
     expect(on('Buy 1/2 price shoes friday')).toMatchObject({ title: 'Buy 1/2 price shoes', dueDate: '2027-01-01' });
   });
 });
+
+describe('parseQuickTask: a date word inside a longer phrase', () => {
+  // Wednesday 30 December 2026, mid-morning.
+  const on = (text) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 30, 10, 0));
+    try {
+      return parseQuickTask(text);
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('never saves the day after tomorrow as tomorrow', () => {
+    expect(on('Lunch the day after tomorrow')).toMatchObject({ title: 'Lunch the day after tomorrow', dueDate: null });
+    expect(on('Call the day before friday')).toMatchObject({ title: 'Call the day before friday', dueDate: null });
+    expect(on('Pay after 12/25')).toMatchObject({ title: 'Pay after 12/25', dueDate: null });
+    expect(on('Lunch the day after tomorrow, book on friday')).toMatchObject({ title: 'Lunch the day after tomorrow, book', dueDate: '2027-01-01' });
+    expect(on('Lunch the day after tomorrow at 3pm')).toMatchObject({ title: 'Lunch the day after tomorrow at 3pm', dueDate: null });
+  });
+});

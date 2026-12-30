@@ -195,9 +195,19 @@ export function parseQuickTask(input) {
   // An opening bracket counts only with its closing one right after the date: "(tomorrow)".
   const wrapped = (m) =>
     (/[([]/.test(m[1]) || /[([](?:by|on|due|until)\s*$/i.test(text.slice(0, m.index))) === /^[)\]]/.test(text.slice(m.index + m[0].length));
+  // A date after "after" or "the day before" names some other day: "the day after tomorrow".
+  const otherDay = (m) => /(?:^|\s)(?:after|day\s+before)\s+[([]?$/i.test(text.slice(0, m.index) + m[1]);
+  // A date passed over that way leaves the day open, so a time of day picks none either.
+  let passedOver = false;
+  const counts = (m) => {
+    if (!wrapped(m)) return false;
+    if (!otherDay(m)) return true;
+    passedOver = true;
+    return false;
+  };
   for (const rule of dateRules) {
     // "(friday or saturday) on monday": a half bracket is passed over, the date after it still counts.
-    const match = [...text.matchAll(new RegExp(rule.re, 'gi'))].find(wrapped);
+    const match = [...text.matchAll(new RegExp(rule.re, 'gi'))].find(counts);
     if (match) {
       const date = rule.run(match);
       if (date && !Number.isNaN(date.getTime())) {
@@ -229,7 +239,7 @@ export function parseQuickTask(input) {
   // 4) A time of day with no date: today while it is still ahead, otherwise
   // tomorrow. It stays in the title, since the task has nowhere else to keep
   // it. A bare "at 9" says neither am nor pm, so it picks no day.
-  if (!result.dueDate) {
+  if (!result.dueDate && !passedOver) {
     const minutes = timeOfDay(text);
     if (minutes !== null) {
       const now = new Date();
