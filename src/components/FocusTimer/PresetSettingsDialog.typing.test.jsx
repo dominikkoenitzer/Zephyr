@@ -106,4 +106,17 @@ describe('typing into the preset lengths', () => {
     typeKeys('preset-long-break', '0');
     expect(save()).toMatchObject({ workTime: 2700, shortBreak: 300, longBreak: 60, sessionsUntilLongBreak: 10 });
   });
+
+  it('writes each field into its own length, in seconds, and the sessions as a count', () => {
+    typeKeys('preset-short-break', '7');
+    expect(save()).toEqual({ ...start, shortBreak: 420 });
+    typeKeys('preset-long-break', '20');
+    expect(save()).toEqual({ ...start, shortBreak: 420, longBreak: 1200 });
+    typeKeys('preset-sessions', '6');
+    expect(save()).toEqual({ ...start, shortBreak: 420, longBreak: 1200, sessionsUntilLongBreak: 6 });
+    typeKeys('preset-work-time', '30');
+    expect(save()).toEqual({ ...start, workTime: 1800, shortBreak: 420, longBreak: 1200, sessionsUntilLongBreak: 6 });
+    expect(['preset-work-time', 'preset-short-break', 'preset-long-break', 'preset-sessions'].map((id) => field(id).value))
+      .toEqual(['30', '7', '20', '6']);
+  });
 });
