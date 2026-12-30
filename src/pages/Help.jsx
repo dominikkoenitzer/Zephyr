@@ -50,7 +50,7 @@ function Help() {
     },
     {
       question: "Can I drive Zephyr from the keyboard?",
-      answer: "Almost entirely. Ctrl+K (Cmd+K on a Mac) opens the command palette, which searches your tasks and runs any command: new task, start a focus session, switch theme, export a backup. Single keys work whenever you are not typing in a field. N adds a task, T switches theme, G then T or F jumps between pages, and ? opens the full list below.",
+      answer: "Almost entirely. Ctrl+K (Cmd+K on a Mac) opens the command palette, which searches your tasks and runs any command: new task, start a focus session, switch theme, export a backup. Single keys work whenever you are not typing in a field. N adds a task, T switches theme, G then T or F jumps between pages, and ? opens the full list.",
       icon: Command,
       iconColor: "text-primary-strong",
       bgColor: "bg-primary/10"
