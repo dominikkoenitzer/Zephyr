@@ -41,6 +41,15 @@ describe('parseQuickTask', () => {
     expect(parseQuickTask('Ship it p3').priority).toBe('low');
   });
 
+  it('reads p1, p2 and p3 as a priority only at the end, where nothing else needs them', () => {
+    expect(parseQuickTask('Read p1 of the contract')).toEqual({ title: 'Read p1 of the contract', dueDate: null, priority: null, tags: [] });
+    expect(parseQuickTask('Fix p2 then p3 bugs').priority).toBeNull();
+    expect(parseQuickTask('Ship it p1 #work')).toMatchObject({ title: 'Ship it', priority: 'high', tags: ['work'] });
+    expect(parseQuickTask('Ship it p2 tomorrow')).toMatchObject({ title: 'Ship it', priority: 'medium', dueDate: addDays(1) });
+    expect(parseQuickTask('Read p1 of the contract !low')).toMatchObject({ title: 'Read p1 of the contract', priority: 'low' });
+    expect(parseQuickTask('Ship p1 !low')).toMatchObject({ title: 'Ship', priority: 'low' });
+  });
+
   it('does not treat an unknown !word as a priority', () => {
     const r = parseQuickTask('Read !chapter');
     expect(r.priority).toBeNull();

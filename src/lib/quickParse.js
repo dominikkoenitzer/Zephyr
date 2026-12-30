@@ -109,15 +109,19 @@ export function parseQuickTask(input) {
     return lead;
   });
 
-  // 2) Priority: !high / !h / !1 / p1 (etc.) as a standalone token
-  text = text.replace(/(^|\s)(![a-z0-9]+|p[123])(?=\s|$)/gi, (match, lead, token) => {
-    const mapped = PRIORITY_MAP[token.toLowerCase()];
-    if (mapped) {
-      result.priority = mapped;
-      return lead;
-    }
-    return match;
-  });
+  // 2) Priority: !high / !h / !1 (etc.) as a standalone token. p1 / p2 / p3 only
+  // at the end, before at most a time: "read p1 of the contract" is about page 1.
+  const takePriority = () => {
+    text = text.replace(new RegExp(`(^|\\s)(![a-z0-9]+|p[123](?=(?:\\s+(?:![a-z0-9]+|p[123]))*(?:\\s+${TIME})?\\s*$))(?=\\s|$)`, 'gi'), (match, lead, token) => {
+      const mapped = PRIORITY_MAP[token.toLowerCase()];
+      if (mapped) {
+        result.priority = mapped;
+        return lead;
+      }
+      return match;
+    });
+  };
+  takePriority();
 
   // 3) Due date. First match wins, so patterns run most to least specific.
   const today = startOfToday();
@@ -253,6 +257,9 @@ export function parseQuickTask(input) {
       }
     }
   }
+
+  // A p1 that stood before the date is at the end now: "ship p1 tomorrow".
+  takePriority();
 
   // 4) A time of day with no date: today while it is still ahead, otherwise
   // tomorrow. It stays in the title, since the task has nowhere else to keep
