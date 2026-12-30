@@ -113,8 +113,8 @@ class NotificationService {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.NOTIFICATIONS);
       const parsed = data ? JSON.parse(data) : [];
-      // One bad entry drops only itself, not the records around it.
-      return Array.isArray(parsed) ? parsed.filter(isNotification) : [];
+      // One bad entry drops only itself, not the records around it; a log from before shows each task's newest overdue entry only.
+      return Array.isArray(parsed) ? newestOverdue(parsed.filter(isNotification)) : [];
     } catch (error) {
       console.error('Failed to get notifications:', error);
       return [];
