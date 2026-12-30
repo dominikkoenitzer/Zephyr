@@ -15,7 +15,7 @@ import { localStorageService } from '../../services/localStorage';
 import { parseQuickTask } from '../../lib/quickParse';
 import { clearCompletedWithUndo, deleteTaskWithUndo, warnStorageFull } from '../../lib/taskActions';
 import {
-  TASK_GROUPS, TASK_VIEWS, TASK_VIEW_IDS, bucketOf, collectTags, countsByView, filterActive, groupTasks, tagInUse,
+  TASK_GROUPS, TASK_VIEWS, TASK_VIEW_IDS, bucketOf, collectTags, countsByView, dueDayKey, filterActive, groupTasks, tagInUse,
 } from '../../lib/taskFilters';
 import { useTasks } from '../../hooks/useStore';
 import { useScrollEdges } from '../../hooks/useScrollEdges';
@@ -233,9 +233,10 @@ const TaskList = () => {
   const activeTotal = totalCount - completedCount;
 
   const formatDate = (dateString) => {
-    if (!dateString) return null;
+    const day = dueDayKey(dateString);
+    if (!day) return null;
     // Parse YYYY-MM-DD as a local date so a timezone can't shift the day.
-    const parts = dateString.split('T')[0].split('-').map(Number);
+    const parts = day.split('-').map(Number);
     const date = new Date(parts[0], parts[1] - 1, parts[2]);
 
     // Near dates read as words, not numbers.

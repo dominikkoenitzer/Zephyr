@@ -1,6 +1,6 @@
 // The figures on the dashboard, as pure functions of tasks, sessions and "now",
 // so the numbers are testable and Home stays a renderer.
-import { bucketOf, sortByUrgency, toDayKey } from './taskFilters';
+import { bucketOf, dueDayKey, sortByUrgency, toDayKey } from './taskFilters';
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -91,8 +91,17 @@ export const barHeights = (days) => {
 export const dashboardStats = (tasks, sessions, now = new Date(), cleared = []) => {
   const today = toDayKey(now);
   const start = weekStart(now).getTime();
+  // Next Monday by the calendar, so a date after this week, left by a clock that ran ahead, is not counted.
+  const nextWeek = weekStart(now);
+  nextWeek.setDate(nextWeek.getDate() + 7);
+  nextWeek.setHours(0, 0, 0, 0);
+  const end = nextWeek.getTime();
+  const inWeek = (date) => {
+    const time = new Date(date).getTime();
+    return time >= start && time < end;
+  };
   const active = tasks.filter((t) => !t.completed);
-  const weekSessions = sessions.filter((s) => isWork(s) && new Date(s.date).getTime() >= start);
+  const weekSessions = sessions.filter((s) => isWork(s) && inWeek(s.date));
   const listed = new Set(tasks.map((t) => t.id));
   const finished = [...tasks.filter((t) => t.completed), ...cleared.filter((c) => !listed.has(c.id))];
 
@@ -102,9 +111,7 @@ export const dashboardStats = (tasks, sessions, now = new Date(), cleared = []) 
     overdue: active.filter((t) => bucketOf(t, today) === 'overdue').length,
     done: finished.length,
     total: tasks.length,
-    doneThisWeek: finished.filter(
-      (t) => t.completedAt && new Date(t.completedAt).getTime() >= start
-    ).length,
+    doneThisWeek: finished.filter((t) => t.completedAt && inWeek(t.completedAt)).length,
     focusMinutes: Math.round(weekSessions.reduce((sum, s) => sum + (Number(s.duration) || 0), 0) / 60),
     sessions: weekSessions.length,
   };
@@ -118,7 +125,7 @@ export const upNext = (tasks) => sortByUrgency(tasks.filter((t) => !t.completed)
 
 /** The next few dated tasks, soonest first. */
 export const dueSoon = (tasks, limit = 5) =>
-  sortByUrgency(tasks.filter((t) => !t.completed && t.dueDate)).slice(0, limit);
+  sortByUrgency(tasks.filter((t) => !t.completed && dueDayKey(t.dueDate))).slice(0, limit);
 
 /** Latest focus sessions first. */
 export const recentSessions = (sessions, limit = 4) =>
@@ -179,9 +186,9 @@ export const formatMinutes = (minutes) => {
 
 /** How a due day reads next to a task: "Today", "2 days late", "Fri 2 Oct". */
 export const dueLabel = (dueDate, now = new Date()) => {
-  if (!dueDate) return 'No date';
+  const key = dueDayKey(dueDate);
+  if (!key) return 'No date';
   const today = toDayKey(now);
-  const key = String(dueDate).split('T')[0];
   const [y, mo, d] = key.split('-').map(Number);
   const due = new Date(y, mo - 1, d);
   const [ty, tm, td] = today.split('-').map(Number);
