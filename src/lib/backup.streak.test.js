@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mergeBackup } from './backup';
 
 const file = (data) => ({ app: 'zephyr', version: 1, data });
@@ -61,5 +61,16 @@ describe('Merge and the streak', () => {
     mergeBackup(incoming);
     mergeBackup(incoming);
     expect(stored()).toEqual({ count: 11, lastDate: day(0) });
+  });
+});
+
+describe('Merge and a streak dated after today', () => {
+  it('adds no days that have not come, and keeps the later record as before', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 9, 20, 15, 0));
+    localStorage.setItem('zephyr_focus_streak', streak(20, 0));
+    mergeBackup(file({ zephyr_focus_streak: JSON.stringify({ count: 10, lastDate: new Date(2026, 9, 25).toDateString() }) }));
+    expect(stored()).toEqual({ count: 10, lastDate: new Date(2026, 9, 25).toDateString() });
+    vi.useRealTimers();
   });
 });

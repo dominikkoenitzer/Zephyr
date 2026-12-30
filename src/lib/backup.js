@@ -320,7 +320,8 @@ function joinStreaks(a, b) {
   const [older, newer] = time(a.lastDate) <= time(b.lastDate) ? [a, b] : [b, a];
   const olderCount = Number(older.count) || 0;
   const newerCount = Number(newer.count) || 0;
-  const gap = calendarDays(time(older.lastDate), time(newer.lastDate));
+  // A last day after today, left by a clock that ran ahead, reads as today, as in updateStreak.
+  const gap = calendarDays(Math.min(time(older.lastDate), Date.now()), Math.min(time(newer.lastDate), Date.now()));
   if (olderCount < 1 || newerCount < 1 || gap < 1 || gap > newerCount) return null;
   const count = Math.max(newerCount, gap + olderCount);
   return count > newerCount ? { ...newer, count } : null;
