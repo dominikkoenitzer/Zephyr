@@ -84,3 +84,23 @@ describe('searchService order and blank queries', () => {
     expect(searchService.searchAll('report').tasks.map((t) => t.id)).toEqual(['edited', 'new', 'old']);
   });
 });
+
+describe('searchService with more than one word', () => {
+  it('finds a task by its words and #tag in any order, as the palette finds commands', () => {
+    localStorageService.addTask({ title: 'Email Sam', tags: ['work'] });
+    localStorageService.addTask({ title: 'Email the landlord', tags: ['home'] });
+
+    for (const query of ['Email Sam #work', 'sam email', 'email #work', 'Email  Sam']) {
+      expect(searchService.searchAll(query).tasks.map((t) => t.title), query).toEqual(['Email Sam']);
+    }
+    expect(searchService.searchAll('email #nothere').tasks).toEqual([]);
+  });
+
+  it('puts a title that holds the words as typed before newer ones that only hold them apart', () => {
+    localStorageService.saveTasks([
+      { id: 'exact', title: 'Call mom', createdAt: '2026-01-01T08:00:00.000Z' },
+      ...Array.from({ length: 8 }, (_, i) => ({ id: `n${i}`, title: `Mom: call back plumber ${i}`, createdAt: `2026-02-0${i + 1}T08:00:00.000Z` })),
+    ]);
+    expect(searchService.searchAll('call mom').tasks[0].id).toBe('exact');
+  });
+});

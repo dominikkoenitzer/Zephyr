@@ -17,8 +17,10 @@ class SearchService {
     }
 
     const searchTerm = query.toLowerCase().trim();
-    // Tags are stored without the # they are shown and typed with.
-    const tagTerm = searchTerm.replace(/^#/, '');
+    // Every word has to appear in the title, the description or a tag, as in the palette's commands.
+    const words = searchTerm.split(/\s+/);
+    // A task the whole query finds as typed keeps the place it had before words were matched apart.
+    const band = new Map();
     const results = {
       tasks: []
     };
@@ -26,22 +28,31 @@ class SearchService {
     // Search Tasks
     const tasks = localStorageService.getTasks();
     tasks.forEach(task => {
-      const matchesTitle = task.title?.toLowerCase().includes(searchTerm);
-      const matchesDescription = task.description?.toLowerCase().includes(searchTerm);
-      const matchesTags = tagTerm !== '' && task.tags?.some(tag => tag.toLowerCase().includes(tagTerm));
+      const inTitle = (word) => task.title?.toLowerCase().includes(word);
+      const inDescription = (word) => task.description?.toLowerCase().includes(word);
+      // Tags are stored without the # they are shown and typed with.
+      const inTags = (word) => {
+        const tagTerm = word.replace(/^#/, '');
+        return tagTerm !== '' && task.tags?.some(tag => tag.toLowerCase().includes(tagTerm));
+      };
+      const matchesTitle = words.every(inTitle);
+      const matchesDescription = words.every(inDescription);
+      const matchesTags = words.every((word) => inTitle(word) || inDescription(word) || inTags(word));
 
       if (matchesTitle || matchesDescription || matchesTags) {
-        results.tasks.push({
+        const hit = {
           ...task,
           matchType: matchesTitle ? 'title' : matchesDescription ? 'description' : 'tag',
-        });
+        };
+        const asTyped = inTitle(searchTerm) ? 0 : inDescription(searchTerm) || inTags(searchTerm) ? 1 : null;
+        band.set(hit, asTyped ?? (matchesTitle ? 2 : 3));
+        results.tasks.push(hit);
       }
     });
 
     // Sort results by relevance (title matches first, then the rest)
     results.tasks.sort((a, b) => {
-      if (a.matchType === 'title' && b.matchType !== 'title') return -1;
-      if (a.matchType !== 'title' && b.matchType === 'title') return 1;
+      if (band.get(a) !== band.get(b)) return band.get(a) - band.get(b);
       return new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt);
     });
 
