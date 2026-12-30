@@ -26,7 +26,8 @@ const CustomNumberInput = React.forwardRef(({
 }, ref) => {
   const [displayValue, setDisplayValue] = React.useState(value || min)
   // Stays after the old number is back, so the entry does not vanish without a word.
-  const [refused, setRefused] = React.useState(false)
+  // Counted, so the sentence of a second wrong entry is new text and is read out again.
+  const [refused, setRefused] = React.useState(0)
 
   React.useEffect(() => {
     setDisplayValue(value || min)
@@ -41,14 +42,14 @@ const CustomNumberInput = React.forwardRef(({
   const handleIncrement = () => {
     const newValue = Math.min(current + step, max)
     setDisplayValue(newValue)
-    setRefused(false)
+    setRefused(0)
     onChange?.({ target: { value: newValue } })
   }
 
   const handleDecrement = () => {
     const newValue = Math.max(current - step, min)
     setDisplayValue(newValue)
-    setRefused(false)
+    setRefused(0)
     onChange?.({ target: { value: newValue } })
   }
 
@@ -56,7 +57,7 @@ const CustomNumberInput = React.forwardRef(({
     const inputValue = e.target.value
     // The text stays as typed, so a refused key is seen and never joins the digits around it.
     setDisplayValue(inputValue)
-    setRefused(inputValue !== '' && !isWhole(inputValue))
+    setRefused(inputValue === '' || isWhole(inputValue) ? 0 : isWhole(displayValue) ? refused + 1 : refused || 1)
     if (!isWhole(inputValue) || Number(inputValue) < min) return
     const clampedValue = Math.min(Number(inputValue), max)
     // A space after the number stays too, or the next digit would join: "6 9" is not 69.
@@ -103,7 +104,7 @@ const CustomNumberInput = React.forwardRef(({
           onChange={handleInputChange}
           onFocus={() => { heldOnFocus.current = value }}
           onBlur={handleBlur}
-          aria-describedby={wrongText && id && refused && !isWhole(displayValue) ? `${id}-error` : undefined}
+          aria-describedby={wrongText && id && refused > 0 && !isWhole(displayValue) ? `${id}-error` : undefined}
           aria-invalid={(displayValue !== '' && (!isWhole(displayValue) || Number(displayValue) < min)) || undefined}
           className={cn(
             "flex h-11 w-full rounded-2xl border-0 bg-accent px-3 py-2 text-center text-[15px] font-semibold tabular-nums focus-visible:bg-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
@@ -132,7 +133,7 @@ const CustomNumberInput = React.forwardRef(({
     <div>
       {row}
       <p id={id && `${id}-error`} aria-live="polite" className="text-[13px] font-medium text-destructive-strong not-empty:mt-2">
-        {refused && wrongText}
+        {refused > 0 && <span key={refused}>{wrongText}</span>}
       </p>
     </div>
   )

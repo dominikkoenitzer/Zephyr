@@ -169,6 +169,22 @@ describe('typing into the preset lengths', () => {
     expect(note.textContent).toBe('Enter whole minutes.');
     act(() => document.querySelector('[aria-label="Increase Focus time"]').click());
     expect(note.textContent).toBe('');
+    typeKeys('preset-work-time', 'x');
+    act(() => document.querySelector('[aria-label="Decrease Focus time"]').click());
+    expect(note.textContent).toBe('');
+  });
+
+  it('puts the sentence in anew for a second wrong entry, or a screen reader stays silent', () => {
+    const note = field('preset-work-time-error');
+    typeKeys('preset-work-time', '-5');
+    const first = note.firstChild;
+    act(() => field('preset-name').focus());
+    typeKeys('preset-work-time', '-');
+    expect(note.textContent).toBe('Enter whole minutes.');
+    expect(note.firstChild).not.toBe(first);
+    const second = note.firstChild;
+    typeKeys('preset-work-time', '-7');
+    expect(note.firstChild).toBe(second);
   });
 
   it('leaves a length under a minute alone when the field is left with text that is not a number', () => {
