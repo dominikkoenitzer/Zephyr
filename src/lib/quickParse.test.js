@@ -249,6 +249,8 @@ describe('parseQuickTask: short words that look like dates', () => {
       expect(parseQuickTask('Brunch sat')).toMatchObject({ title: 'Brunch', dueDate: '2027-01-02' });
       expect(parseQuickTask('Haircut wed')).toMatchObject({ title: 'Haircut' });
       expect(parseQuickTask('Haircut wed').dueDate).not.toBeNull();
+      expect(parseQuickTask('Study for the SAT')).toMatchObject({ title: 'Study for the SAT', dueDate: null });
+      expect(parseQuickTask('Take the SAT 9am')).toMatchObject({ title: 'Take the SAT 9am', dueDate: null });
       expect(parseQuickTask('Sit in the sun on sat')).toMatchObject({ title: 'Sit in the sun', dueDate: '2027-01-02' });
       expect(parseQuickTask('Picnic this sun')).toMatchObject({ title: 'Picnic', dueDate: '2027-01-03' });
       expect(parseQuickTask('Review thu')).toMatchObject({ title: 'Review', dueDate: '2026-12-31' });
@@ -470,6 +472,9 @@ describe('parseQuickTask: a number that counts the word after it', () => {
     expect(on('1/8 email Sam at 3pm')).toMatchObject({ title: '1/8 email Sam at 3pm', dueDate: null });
     expect(on('Dinner jan 8 fri')).toMatchObject({ title: 'Dinner fri', dueDate: '2027-01-08' });
     expect(on('Flight 1/8 fri')).toMatchObject({ title: 'Flight fri', dueDate: '2027-01-08' });
+    expect(on('Dinner 1/9 sat')).toMatchObject({ title: 'Dinner sat', dueDate: '2027-01-09' });
+    expect(on('Dinner 1/6 wed 7pm')).toMatchObject({ title: 'Dinner wed 7pm', dueDate: '2027-01-06' });
+    expect(on('Trip may 8 sat')).toMatchObject({ title: 'Trip sat', dueDate: '2027-05-08' });
     expect(on('Friday 1/8 dinner')).toMatchObject({ title: 'Friday dinner', dueDate: '2027-01-08' });
   });
 

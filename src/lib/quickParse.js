@@ -22,7 +22,7 @@ const TIME = '(?:at\\s+)?(?:\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)|\\d{1,2}:[0-5]\\
 // Units that follow an amount like "1/2".
 const UNIT = '(?:kg|g|l|ml|cups?|tsp|tbsp|lb|oz|m|km|cm|mm|inch|inches|ft|h|min|x)';
 // Words that may follow a date and start a new part of the sentence: "12/25 in Rome", "jan 8 friday".
-const JOIN = `(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|till|about|around|via|when|while|if|but|so|next|${WEEKDAYS.join('|')}|mon|tues?|thu(?:rs?)?|fri|today|tonight|tomorrow|tmrw|tmr)`;
+const JOIN = `(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|till|about|around|via|when|while|if|but|so|next|${WEEKDAYS.join('|')}|mon|tues?|wed|thu(?:rs?)?|fri|sat|today|tonight|tomorrow|tmrw|tmr)`;
 // A number with any other word after it counts that word: "1/2 kg", "1/2 price shoes", "may 2 people".
 // Letters only, Latin, Greek and Cyrillic: a sign or an emoji after the number is no word.
 const countsWord = (free = JOIN) => `\\s+(?!(?:${free})(?![a-z]))[a-z\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff]`;
@@ -245,9 +245,10 @@ export function parseQuickTask(input) {
     // Short weekday: "fri" only after a date word ("on fri", "this fri") or at
     // the end, before at most a time. "buy sun cream" is about sun cream, and
     // "sun" is a word too, so at the end it needs a date word or a time beside it.
+    // None of the three is a day after "the": "study for the SAT".
     {
       re: new RegExp(
-        `${LEAD}(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(?!sun(?![a-z])(?:(?<=\\bthe\\s+...)|(?!\\s+${TIME}\\s*$)(?<!\\s${TIME}\\s+...)))(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))${END}`,
+        `${LEAD}(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(?!(?:sun|wed|sat)(?![a-z])(?<=\\bthe\\s+...))(?!sun(?![a-z])(?!\\s+${TIME}\\s*$)(?<!\\s${TIME}\\s+...))(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))${END}`,
         'i'
       ),
       run: (m) => nextWeekday(WEEKDAY_ALIASES[(m[2] || m[3]).toLowerCase()]),
@@ -331,8 +332,8 @@ export function parseQuickTask(input) {
   // 4) A time of day with no date: today while it is still ahead, otherwise
   // tomorrow. It stays in the title, since the task has nowhere else to keep
   // it. A bare "at 9" says neither am nor pm, so it picks no day.
-  // A "sun" left at the end may still mean that day, so the time after it picks none.
-  const maybeDay = new RegExp(`(?:^|\\s)sun\\s+${TIME}\\s*$`, 'i');
+  // A "sun", "wed" or "sat" left at the end may still mean that day, so the time after it picks none.
+  const maybeDay = new RegExp(`(?:^|\\s)(?:sun|wed|sat)\\s+${TIME}\\s*$`, 'i');
   // Nor does it after a month and day or an M/D left in the title: "12/25 email Sam at 3pm".
   const maybeDate = new RegExp(`(?:^|\\s)(?:\\d{1,2}\\/\\d{1,2}|${MONTH_WORD}\\.?\\s+\\d{1,2})(?![\\d/:])`, 'i');
   if (!result.dueDate && !passedOver && !maybeDay.test(text) && !maybeDate.test(text)) {
