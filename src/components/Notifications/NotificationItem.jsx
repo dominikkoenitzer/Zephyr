@@ -15,8 +15,10 @@ const NOTIFICATION_COLORS = {
 };
 
 const NotificationItem = ({ notification, onRead, onDelete, onClick }) => {
-  const Icon = NOTIFICATION_ICONS[notification.type] || FileText;
-  const iconColor = NOTIFICATION_COLORS[notification.type] || 'text-muted-foreground';
+  // A type from a backup can be any text, also the name of something every object has.
+  const type = Object.hasOwn(NOTIFICATION_ICONS, notification.type) ? notification.type : 'note';
+  const Icon = NOTIFICATION_ICONS[type];
+  const iconColor = NOTIFICATION_COLORS[type];
 
   const formatTime = (dateString) => {
     const date = new Date(dateString);

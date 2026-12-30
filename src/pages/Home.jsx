@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { m } from 'motion/react';
-import { ArrowUpRight, Pause, Play, Plus, Timer } from 'lucide-react';
+import { ArrowUpRight, Play, Plus, Timer } from 'lucide-react';
 import { useTasks, useStoreValue } from '../hooks/useStore';
 import { useTimerSnapshot } from '../hooks/useTimerSnapshot';
 import { useToday } from '../hooks/useToday';
@@ -394,12 +394,13 @@ function TimerCard({ timer, defaultMinutes }) {
           <p className="mt-3 truncate text-sm text-hero-foreground/70">{timer.focusTask.title}</p>
         )}
         <div className="mt-5 flex items-center gap-3">
+          {/* Running, it opens the timer and pauses nothing, so it shows no Pause sign; paused, `start=1` resumes, as in the sidebar. */}
           <Link
-            to={running || paused ? '/focus' : '/focus?start=1'}
-            aria-label={running ? 'Open the running timer' : paused ? 'Open the paused timer' : 'Start the timer'}
+            to={running ? '/focus' : '/focus?start=1'}
+            aria-label={running ? 'Open the running timer' : paused ? 'Resume the timer' : 'Start the timer'}
             className="flex h-12 w-12 items-center justify-center rounded-full bg-hero-foreground text-hero-to transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sun"
           >
-            {running ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
+            {running ? <ArrowUpRight className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
           </Link>
           <Link to="/focus" className="text-sm font-semibold text-hero-foreground/80 transition-colors hover:text-hero-foreground">
             Open Focus

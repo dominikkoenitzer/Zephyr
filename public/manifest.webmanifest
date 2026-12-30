@@ -71,7 +71,7 @@
       "name": "Focus Timer",
       "short_name": "Timer",
       "description": "Start a focus session",
-      "url": "/focus",
+      "url": "/focus?start=1",
       "icons": [
         {
           "src": "/favicon-192x192.png",

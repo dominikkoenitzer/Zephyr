@@ -9,6 +9,7 @@ import { ROUTE_META } from '../../routes/meta';
 import { formatTime } from '../../lib/time';
 import { longBreakDue as isLongBreakDue, nextStamp, stampOf } from '../../lib/timer';
 import { useStoreValue } from '../../hooks/useStore';
+import { countdownTitle } from '../../hooks/useTimerTitle';
 import { finishPhase, PRESETS_KEY, readPresets, savePresets, SELECTED_PRESET_KEY } from '../../services/focusTimer';
 import { warnStorageFull } from '../../lib/taskActions';
 import { shortcutKey } from '../../lib/utils';
@@ -501,7 +502,7 @@ export function usePomodoro() {
   useEffect(() => {
     if (isRunning) {
       originalTitleRef.current = true;
-      document.title = `${formatTime(timeLeft)} · ${isBreak ? 'Break' : 'Focus'} | Zephyr`;
+      document.title = countdownTitle(timeLeft, isBreak);
     } else if (originalTitleRef.current) {
       document.title = ROUTE_META['/focus'].title;
       originalTitleRef.current = null;
