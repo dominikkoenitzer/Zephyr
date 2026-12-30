@@ -17,7 +17,14 @@ import { useAppShortcuts } from '../hooks/useAppShortcuts';
 import { useGoTo } from '../hooks/useGoTo';
 import { usePwaUpdate } from '../hooks/usePwaUpdate';
 import { useTimerWatch } from '../hooks/useTimerWatch';
+import { useTimerTitle } from '../hooks/useTimerTitle';
 import { PipProvider } from '../components/FocusTimer/MiniTimer';
+
+// The countdown in the browser tab, as Focus shows it; its own component, so the second's tick re-renders nothing else.
+function TabCountdown({ active }) {
+  useTimerTitle(active);
+  return null;
+}
 
 const THEME_LABEL = { light: 'Light theme', dark: 'Dark theme', system: 'Matching your system' };
 
@@ -116,6 +123,7 @@ function AppLayout() {
           </a>
 
           <Sidebar />
+          <TabCountdown active={location.pathname !== '/focus'} />
 
           {/* The content column. The window scrolls, the sidebar stays put
               beside it and the top bar sticks to the top of the column. */}

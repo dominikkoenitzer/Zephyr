@@ -12,6 +12,17 @@ function upsert(selector, create) {
   return el;
 }
 
+// The page's own title, and the running countdown shown in the tab in its place (useTimerTitle).
+let pageTitle = null;
+let countdown = null;
+
+/** Shows `title` in the tab in place of the page's own, or the page's own again when it is null. */
+export function showCountdownTitle(title) {
+  countdown = title;
+  if (countdown) document.title = countdown;
+  else if (pageTitle) document.title = pageTitle;
+}
+
 /**
  * Give a route its own title, description and canonical URL.
  *
@@ -27,7 +38,10 @@ function upsert(selector, create) {
  */
 export function usePageMeta({ title, description, path, robots }) {
   useEffect(() => {
-    if (title) document.title = title;
+    if (title) {
+      pageTitle = title;
+      document.title = countdown || title;
+    }
 
     // Written even when the route does not set it: a route that stays silent
     // must reset the default, or navigating away from the 404 page would
