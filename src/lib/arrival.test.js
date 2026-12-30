@@ -32,6 +32,19 @@ describe('actedSinceNavigation', () => {
     expect(actedSinceNavigation()).toBe(true);
   });
 
+  it('sees the press of a screen reader, which is a click alone', () => {
+    document.body.click();
+    expect(actedSinceNavigation()).toBe(true);
+  });
+
+  it('does not count the click that navigates', () => {
+    const go = () => router.tell('second');
+    document.body.addEventListener('click', go);
+    document.body.click();
+    document.body.removeEventListener('click', go);
+    expect(actedSinceNavigation()).toBe(false);
+  });
+
   it('starts over with each navigation, so the press that navigates does not count', () => {
     point();
     router.tell('second');

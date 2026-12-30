@@ -20,10 +20,13 @@ export function watchArrival(router) {
   // Capture, so the press is marked before a handler of its own can navigate.
   window.addEventListener('pointerdown', mark, true);
   window.addEventListener('keydown', mark, true);
+  // A screen reader presses with a click alone.
+  window.addEventListener('click', mark, true);
   return () => {
     unsubscribe();
     window.removeEventListener('pointerdown', mark, true);
     window.removeEventListener('keydown', mark, true);
+    window.removeEventListener('click', mark, true);
     acted = false;
   };
 }
