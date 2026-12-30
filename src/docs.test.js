@@ -32,6 +32,14 @@ describe('the documents match the code', () => {
     expect(named).toEqual(writtenKeys());
   });
 
+  it('README sends a phone to the search button in the top bar, which has no Ctrl or Cmd key', () => {
+    const row = read('README.md').split('\n').find((line) => line.startsWith('| **Command palette** |'));
+    expect(row).toBeTruthy();
+    expect(row).not.toMatch(/a phone included/);
+    expect(row).toMatch(/search button in the top bar/);
+    expect(read('src/components/Layout/TopBar.jsx')).toMatch(/aria-label="Search your tasks, or run a command"/);
+  });
+
   it('CONTRIBUTING points to issue forms only when the repo has them', () => {
     const mentionsForms = /issue forms/i.test(read('CONTRIBUTING.md'));
     expect(mentionsForms).toBe(existsSync(join(root, '.github/ISSUE_TEMPLATE')));
