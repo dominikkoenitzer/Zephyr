@@ -99,9 +99,40 @@ describe('usePomodoro', () => {
     expect(localStorageService.getFocusSessions()).toHaveLength(0);
   });
 
+  it('holds a pause from a tab of the oldest version, which saves no phase length', () => {
+    mount();
+    act(() => timer.toggleTimer());
+    seconds(60);
+    const paused = JSON.stringify({
+      timeLeft: 1440, isRunning: false, isBreak: false, pomodorosCompleted: 0,
+      workTime: 1500, breakTime: 300, longBreakTime: 900, lastSaved: Date.now(),
+    });
+    act(() => window.dispatchEvent(new StorageEvent('storage', { key: 'zephyr_timer_state', newValue: paused })));
+    seconds(1500);
+    expect(timer.isRunning).toBe(false);
+    expect(timer.timeLeft).toBe(1440);
+    expect(localStorageService.getFocusSessions()).toHaveLength(0);
+  });
+
+  it('runs on when a tab of the oldest version that never started saves its full length close to this clock', () => {
+    mount();
+    act(() => timer.toggleTimer());
+    seconds(3);
+    const idle = JSON.stringify({
+      timeLeft: 1500, isRunning: false, isBreak: false, pomodorosCompleted: 0,
+      workTime: 1500, breakTime: 300, longBreakTime: 900, lastSaved: Date.now(),
+    });
+    act(() => window.dispatchEvent(new StorageEvent('storage', { key: 'zephyr_timer_state', newValue: idle })));
+    seconds(5);
+    expect(timer.isRunning).toBe(true);
+    expect(timer.timeLeft).toBe(1492);
+  });
+
   it.each([
     ['picks another preset', { timeLeft: 2700, workTime: 2700, sessionTotal: 2700 }],
     ['takes another task', { timeLeft: 1500, workTime: 1500, sessionTotal: 1500 }],
+    ['picks another preset in the oldest version', { timeLeft: 2700, workTime: 2700 }],
+    ['takes another task in the oldest version', { timeLeft: 1500, workTime: 1500 }],
   ])('runs on when a Focus tab that never started %s', (_, saved) => {
     mount();
     act(() => timer.toggleTimer());

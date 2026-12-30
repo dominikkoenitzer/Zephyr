@@ -134,6 +134,16 @@ export function nextCleared(previous, tasks, now = new Date()) {
   return [...byId.values()];
 }
 
+/**
+ * Where a task is in the list. Ids were once a bare timestamp, so two tasks can
+ * share one; then `original`, the task as the caller read it, says which is meant.
+ */
+export function indexOfTask(tasks, taskId, original) {
+  const same = original ? JSON.stringify(original) : null;
+  const exact = same === null ? -1 : tasks.findIndex((task) => task.id === taskId && JSON.stringify(task) === same);
+  return exact !== -1 ? exact : tasks.findIndex((task) => task.id === taskId);
+}
+
 const DAMAGED_TASKS_KEY = `${STORAGE_KEYS.TASKS}_damaged`;
 
 const readsAsTaskRecord = (raw) => {
@@ -294,9 +304,9 @@ class LocalStorageService {
     return this.saveTasks(tasks) ? newTask : null;
   }
 
-  updateTask(taskId, updates) {
+  updateTask(taskId, updates, original) {
     const tasks = this.getTasks();
-    const taskIndex = tasks.findIndex(task => task.id === taskId);
+    const taskIndex = indexOfTask(tasks, taskId, original);
     if (taskIndex !== -1) {
       const updatedTask = { ...tasks[taskIndex], ...updates, updatedAt: new Date().toISOString() };
       // Add completedAt timestamp when task is marked as completed
