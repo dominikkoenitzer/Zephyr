@@ -18,6 +18,9 @@ const DEFAULT_SETTINGS = {
   }
 };
 
+// A chime that could not sound within this long after it was asked for is dropped, not played late.
+const CHIME_LATE_MS = 7000;
+
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -246,7 +249,11 @@ class NotificationService {
       // whole 0.3s envelope in the past, so nothing was audible. That is why
       // the beep only played some of the time.
       if (audioContext.state === 'suspended') {
-        audioContext.resume().then(() => this.emitChime()).catch(() => {});
+        // Before any click the resume waits for one; a chime it would sound that late belongs to an alert long gone.
+        const askedAt = Date.now();
+        audioContext.resume().then(() => {
+          if (Math.abs(Date.now() - askedAt) < CHIME_LATE_MS) this.emitChime();
+        }).catch(() => {});
         return;
       }
       this.emitChime();

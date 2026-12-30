@@ -108,3 +108,54 @@ describe('a batch of reminders with the sound open', () => {
     expect(started).toHaveLength(2);
   });
 });
+
+describe('chimes asked for before any click', () => {
+  beforeEach(() => vi.stubGlobal('AudioContext', makeContext({ locked: true })));
+
+  it('does not sound an old batch of reminders late at the first Start', async () => {
+    addOverdue(12);
+    notificationService.checkTaskDueDates();
+    await flush();
+    expect(started).toHaveLength(0);
+    vi.setSystemTime(new Date(2026, 4, 12, 9, 10, 0));
+    notificationService.unlockSound();
+    contexts[0].click();
+    await flush();
+    expect(notificationService.getNotifications()).toHaveLength(12);
+    expect(started).toHaveLength(0);
+  });
+
+  it('does not sound a session end from before a reload at the first Start', async () => {
+    notificationService.createNotification('timer', 'Session complete', '1 session today.', null, {}, 'timer:complete:1');
+    vi.setSystemTime(new Date(2026, 4, 12, 9, 3, 0));
+    notificationService.unlockSound();
+    contexts[0].click();
+    await flush();
+    expect(started).toHaveLength(0);
+  });
+
+  it('still chimes when a headset needs a few seconds to open', async () => {
+    notificationService.createNotification('timer', 'Session complete', '1 session today.', null, {}, 'timer:complete:3');
+    vi.setSystemTime(new Date(2026, 4, 12, 9, 0, 5));
+    contexts[0].click();
+    await flush();
+    expect(started).toHaveLength(1);
+  });
+
+  it('still chimes once the sound is open, and when the resume comes at once', async () => {
+    notificationService.unlockSound();
+    contexts[0].click();
+    await flush();
+    contexts[0].currentTime = 5;
+    notificationService.createNotification('timer', 'Session complete', '1 session today.', null, {}, 'timer:complete:2');
+    expect(started).toHaveLength(1);
+    // A browser that lets the page play: the context starts suspended and the resume settles straight away.
+    contexts[0].state = 'suspended';
+    contexts[0].currentTime = 60;
+    addOverdue(4);
+    notificationService.checkTaskDueDates();
+    contexts[0].click();
+    await flush();
+    expect(started).toHaveLength(2);
+  });
+});
