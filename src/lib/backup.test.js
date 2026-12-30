@@ -698,6 +698,16 @@ describe('mergeSessions', () => {
     expect(merged.added).toBe(1);
     expect(mergeSessions(merged.sessions, [{ duration: 300 }]).added).toBe(0);
   });
+
+  it.each([
+    ['with an id', { id: 's9', date: '2026-10-04T08:00:00.000Z', duration: 1500, type: 'work' }],
+    ['without an id', { date: '2026-10-04T08:00:00.000Z', duration: 1500, type: 'work' }],
+  ])('adds a session the file holds twice, %s, once to an empty log', (_label, session) => {
+    expect(mergeBackup(file({ zephyr_focus_sessions: JSON.stringify([session, { ...session }]) })).sessions).toBe(1);
+    expect(JSON.parse(localStorage.getItem('zephyr_focus_sessions'))).toEqual([session]);
+    const other = { date: '2026-10-05T08:00:00.000Z', duration: 300, type: 'work' };
+    expect(mergeSessions([], [session, other, { ...session }])).toMatchObject({ added: 2, sessions: [session, other] });
+  });
 });
 
 describe('Replace and Merge', () => {
