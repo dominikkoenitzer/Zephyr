@@ -431,6 +431,7 @@ const TaskList = () => {
               </button>
               <button
                 type="button"
+                onKeyDown={ignoreHeldEnter}
                 aria-label={`Edit "${task.title}"`}
                 onClick={(e) => { e.stopPropagation(); openEditor(task); }}
                 className={cn(roundAction, 'hover:text-foreground')}
@@ -777,7 +778,7 @@ const TaskList = () => {
               className="space-y-5 py-2"
               onKeyDown={(e) => {
                 // Enter in a text field (or Ctrl/Cmd+Enter anywhere) saves.
-                if (isComposing(e)) return;
+                if (isComposing(e) || e.repeat) return;
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target.tagName === 'INPUT')) {
                   e.preventDefault();
                   saveEdit();

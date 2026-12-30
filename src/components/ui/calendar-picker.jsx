@@ -217,6 +217,7 @@ const CalendarPicker = React.forwardRef(({ className, value, onChange, ...props 
   }, [days])
 
   const handleGridKeyDown = (event) => {
+    if (event.key === "Enter" && event.repeat) event.preventDefault()
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key]
     const from = parseDateValue(event.target.dataset?.date)
     if (!step || !from) return
@@ -255,7 +256,7 @@ const CalendarPicker = React.forwardRef(({ className, value, onChange, ...props 
   const handleTriggerKeyDown = (event) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault()
-      openPicker()
+      if (!event.repeat) openPicker()
     }
     if (event.key === "Escape") {
       setIsOpen(false)
