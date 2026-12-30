@@ -18,6 +18,9 @@ const DEFAULT_SETTINGS = {
   }
 };
 
+// A chime that could not sound within this long after it was asked for is dropped, not played late.
+const CHIME_LATE_MS = 7000;
+
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -39,6 +42,10 @@ class NotificationService {
     // built a new one per chime and never closed it, so the seventh
     // notification threw and every chime after it was silent.
     this.audioContext = null;
+    // The context and its time until which the last chime sounds, and the wall time it began.
+    this.chimeContext = null;
+    this.chimeUntil = 0;
+    this.chimedAt = 0;
     // Keys whose record storage refused, so a full storage does not chime them again on every poll.
     this.unsaved = new Set();
   }
@@ -242,7 +249,11 @@ class NotificationService {
       // whole 0.3s envelope in the past, so nothing was audible. That is why
       // the beep only played some of the time.
       if (audioContext.state === 'suspended') {
-        audioContext.resume().then(() => this.emitChime()).catch(() => {});
+        // Before any click the resume waits for one; a chime it would sound that late belongs to an alert long gone.
+        const askedAt = Date.now();
+        audioContext.resume().then(() => {
+          if (Math.abs(Date.now() - askedAt) < CHIME_LATE_MS) this.emitChime();
+        }).catch(() => {});
         return;
       }
       this.emitChime();
@@ -256,6 +267,12 @@ class NotificationService {
     try {
       const audioContext = this.audioContext;
       if (!audioContext) return;
+      // Alerts that arrive while a chime still sounds share it, so a batch of reminders is one chime, not one each.
+      // The wall time as well, as a context suspended right after a chime keeps its time where it stopped.
+      if (this.chimeContext === audioContext && audioContext.currentTime < this.chimeUntil && Math.abs(Date.now() - this.chimedAt) < 300) return;
+      this.chimeContext = audioContext;
+      this.chimeUntil = audioContext.currentTime + 0.3;
+      this.chimedAt = Date.now();
 
       const oscillator = audioContext.createOscillator();
       const gainNode = audioContext.createGain();
