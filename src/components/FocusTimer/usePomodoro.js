@@ -48,6 +48,9 @@ const lengthOf = (preset, isBreak, long) =>
 // Two tabs running one session show the same clock, give or take this many seconds.
 const PAUSE_SPREAD = 5;
 
+// The oldest version saves no phase length: a clock at one of its full lengths is a tab that never started, not a pause.
+const idleLengths = (saved) => (saved.isBreak ? [saved.breakTime, saved.longBreakTime] : [saved.workTime]).map(Number);
+
 // A browser that blocks site data throws on the read; the page then starts on the default preset.
 const readSelectedPreset = () => {
   try {
@@ -440,7 +443,8 @@ export function usePomodoro() {
       // A tab that was not running this session saves too, when its preset or task changes: its clock stands elsewhere.
       const left = Number(saved.timeLeft);
       const here = (endAtRef.current - Date.now()) / 1000;
-      if (saved.sessionTotal !== phaseTotal || !(left > 0) || Math.abs(left - here) > PAUSE_SPREAD) return;
+      if (saved.sessionTotal != null ? saved.sessionTotal !== phaseTotal : idleLengths(saved).includes(left)) return;
+      if (!(left > 0) || Math.abs(left - here) > PAUSE_SPREAD) return;
       setIsRunning(false);
       setTimeLeft(left);
     };
