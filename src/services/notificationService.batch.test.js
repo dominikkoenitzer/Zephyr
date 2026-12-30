@@ -104,7 +104,10 @@ describe('a batch of reminders with the sound open', () => {
     contexts[0].currentTime = 60;
     vi.setSystemTime(new Date(2026, 4, 13, 9, 0, 0));
     notificationService.checkTaskDueDates();
-    expect(notificationService.getNotifications()).toHaveLength(6);
+    // Each task keeps only its newest overdue reminder, the second day's.
+    const shown = notificationService.getNotifications();
+    expect(shown).toHaveLength(3);
+    expect(shown.every((n) => n.dedupeKey.endsWith(`:overdue:${dayKey(0)}`))).toBe(true);
     expect(started).toHaveLength(2);
   });
 });

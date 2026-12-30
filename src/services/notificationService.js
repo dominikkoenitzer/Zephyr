@@ -35,6 +35,25 @@ const isNotification = (n) => n !== null && typeof n === 'object' && !Array.isAr
 
 export const isNotificationList = (value) => Array.isArray(value) && value.every(isNotification);
 
+/** The task and day of an overdue reminder's key, `task:<id>:overdue:<day>`; null for a key of any other form. */
+const overdueOf = (key) => {
+  const match = typeof key === 'string' ? /^task:(.*):overdue:(\d{4}-\d{2}-\d{2})$/.exec(key) : null;
+  return match ? { task: match[1], day: match[2] } : null;
+};
+
+/** Each task keeps only its newest overdue reminder, with that entry's own state; every other entry stays. */
+const newestOverdue = (list) => {
+  const newest = new Map();
+  list.forEach((n) => {
+    const overdue = overdueOf(n.dedupeKey);
+    if (overdue && !(newest.get(overdue.task)?.day >= overdue.day)) newest.set(overdue.task, { day: overdue.day, n });
+  });
+  return list.filter((n) => {
+    const overdue = overdueOf(n.dedupeKey);
+    return !overdue || newest.get(overdue.task).n === n;
+  });
+};
+
 class NotificationService {
   constructor() {
     this.checkInterval = null;
@@ -116,7 +135,7 @@ class NotificationService {
     try {
       // Keep only last 30 days
       const thirtyDaysAgo = Date.now() - (30 * 24 * 60 * 60 * 1000);
-      const filtered = notifications.filter(n => new Date(n.createdAt).getTime() > thirtyDaysAgo);
+      const filtered = newestOverdue(notifications).filter(n => new Date(n.createdAt).getTime() > thirtyDaysAgo);
       localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(filtered));
       emitChange(STORAGE_KEYS.NOTIFICATIONS);
       return true;
@@ -165,7 +184,14 @@ class NotificationService {
     // once per poll. The old guard compared type and title inside a 60s window,
     // which the 60s polling interval stepped straight over, and which also
     // collapsed two different tasks due on the same day into one alert.
-    if (dedupeKey && (this.unsaved.has(dedupeKey) || notifications.some((n) => n.dedupeKey === dedupeKey))) return null;
+    // An overdue reminder replaces the task's older ones when saved, so one kept for a later day keeps today quiet too.
+    const overdue = overdueOf(dedupeKey);
+    const announced = (n) => {
+      if (n.dedupeKey === dedupeKey) return true;
+      const other = overdue && overdueOf(n.dedupeKey);
+      return !!other && other.task === overdue.task && other.day > overdue.day;
+    };
+    if (dedupeKey && (this.unsaved.has(dedupeKey) || notifications.some(announced))) return null;
 
     if (!dedupeKey) {
       const isDuplicate = notifications.some(
