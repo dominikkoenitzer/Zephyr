@@ -200,7 +200,9 @@ export function parseQuickTask(input) {
   const wrapped = (m) =>
     (/[([]/.test(m[1]) || /[([](?:by|on|due|until)\s*$/i.test(text.slice(0, m.index))) === /^[)\]]/.test(text.slice(m.index + m[0].length));
   // A date after "after" or "the day before" names some other day: "the day after tomorrow".
-  const otherDay = (m) => /(?:^|\s)(?:after|day\s+before)\s+[([]?$/i.test(text.slice(0, m.index) + m[1]);
+  // After "every" or "each" it is a repeat, and tasks do not repeat: "every other friday".
+  const otherDay = (m) =>
+    /(?:^|\s)(?:after|day\s+before|(?:every|each)(?:\s+other)?)\s+[([]?$/i.test(text.slice(0, m.index) + m[1]);
   // One end of a span, a choice or a list: "from monday to friday", "monday or tuesday", "5 to 6 march".
   const inSpan = (m) => {
     const before = text.slice(0, m.index) + m[1];
@@ -208,7 +210,7 @@ export function parseQuickTask(input) {
     return (
       /(?:^|\s)(?:from|between)\s+[([]?$/i.test(before) ||
       new RegExp(`(?:^|\\s)(?:${DAYISH}\\S*\\s+${SPAN}|${DAYWORD},)\\s+[([]?$`, 'i').test(before) ||
-      new RegExp(`^[)\\]]?\\s+${SPAN}\\s+${DAYISH}`, 'i').test(after) ||
+      new RegExp(`^[)\\]]?\\s+${SPAN}\\s+(?:(?:every|each)\\s+(?:other\\s+)?)?${DAYISH}`, 'i').test(after) ||
       (/[a-z]$/i.test(m[0]) && new RegExp(`^,\\s*${DAYWORD}`, 'i').test(after))
     );
   };

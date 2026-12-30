@@ -453,4 +453,12 @@ describe('parseQuickTask: a date word inside a longer phrase', () => {
     expect(on('Call mom and dad tomorrow')).toMatchObject({ title: 'Call mom and dad', dueDate: '2026-12-31' });
     expect(on('Monday or Tuesday call, book on friday')).toMatchObject({ title: 'Monday or Tuesday call, book', dueDate: '2027-01-01' });
   });
+
+  it('leaves a repeat whole and takes no date from it', () => {
+    expect(on('Gym every monday')).toMatchObject({ title: 'Gym every monday', dueDate: null });
+    expect(on('Water plants every other friday')).toMatchObject({ title: 'Water plants every other friday', dueDate: null });
+    expect(on('Pay rent each 1/5 at 9am')).toMatchObject({ title: 'Pay rent each 1/5 at 9am', dueDate: null });
+    expect(on('Gym monday and every friday')).toMatchObject({ title: 'Gym monday and every friday', dueDate: null });
+    expect(on('Gym every monday, start tomorrow')).toMatchObject({ title: 'Gym every monday, start', dueDate: '2026-12-31' });
+  });
 });
