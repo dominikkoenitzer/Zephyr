@@ -4,11 +4,12 @@
 // anything.
 
 import { DEFAULT_PRESETS } from '../components/FocusTimer/presets';
-import { PRESETS_KEY } from '../services/focusTimer';
+import { PRESETS_KEY, readPresets } from '../services/focusTimer';
 import {
   DEVICE_KEYS, EXTRA_BACKUP_KEYS, STORAGE_KEYS, isBackupKey, isSession, localStorageService, readTaskRecord, setAsideDamaged,
 } from '../services/localStorage';
 import { NOTIFICATIONS_KEY, isNotificationList, notificationService } from '../services/notificationService';
+import { EDITABLE_PRESET_FIELDS } from './presets';
 
 // Which keys a backup carries is decided next to STORAGE_KEYS, because the
 // storage size in Settings counts the same keys and localStorage.js cannot
@@ -198,14 +199,16 @@ export function splitFileName(name, keep = 12, most = 20) {
 const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 /** One line for the toast after a merge: what the file added, zeros left out. */
-export function mergeSummary({ added, updated, removed, sessions, presets }) {
+export function mergeSummary({ added, updated, removed, sessions, presets, presetsUpdated, other }) {
   const parts = [];
   if (added) parts.push(`${count(added, 'new task')}`);
   if (updated) parts.push(added ? `${updated} updated` : `${count(updated, 'task')} updated`);
   if (removed) parts.push(added || updated ? `${removed} removed` : `${count(removed, 'task')} removed`);
   if (sessions) parts.push(count(sessions, 'new session'));
   if (presets) parts.push(count(presets, 'new preset'));
-  return parts.length ? `${parts.join(', ')}.` : 'Nothing new in the file.';
+  if (presetsUpdated) parts.push(presets ? `${presetsUpdated} updated` : `${count(presetsUpdated, 'preset')} updated`);
+  if (parts.length) return `${parts.join(', ')}.`;
+  return other ? 'Other data from the file added.' : 'Nothing new in the file.';
 }
 
 /** One line for the toast after a Replace: the tasks and sessions now here, zeros left out. */
@@ -315,8 +318,9 @@ const readJson = (raw, fallback) => {
  * matched by id. Settings, the theme and every other key are written only where
  * this device has none, so a merge never changes a choice made here.
  *
- * @returns {{ added: number, updated: number, removed: number, sessions: number, presets: number }} tasks
- *   added, updated and removed, sessions and presets added.
+ * @returns {{ added: number, updated: number, removed: number, sessions: number, presets: number, presetsUpdated?: number, other?: number }} tasks
+ *   added, updated and removed, sessions and presets added, and only when not zero: built-in presets the file
+ *   changed here and other keys it wrote.
  */
 export function mergeBackup(backup) {
   const data = Object.fromEntries(
@@ -347,6 +351,7 @@ export function mergeBackup(backup) {
   }
 
   let presets = 0;
+  let builtInsFromFile = false;
   if (data[PRESETS_KEY] !== undefined) {
     const stored = localStorage.getItem(PRESETS_KEY);
     const mine = stored === null ? [] : readJson(stored, null);
@@ -357,6 +362,7 @@ export function mergeBackup(backup) {
       const fresh = theirs.filter((p) => p?.id && !taken.has(p.id));
       presets = fresh.length;
       // An edit to a built-in comes only where this device has no presets of its own.
+      builtInsFromFile = stored === null;
       if (stored === null) writes[PRESETS_KEY] = data[PRESETS_KEY];
       else if (fresh.length) writes[PRESETS_KEY] = JSON.stringify([...mine, ...fresh]);
     }
@@ -378,8 +384,15 @@ export function mergeBackup(backup) {
     if (!merged.has(key) && localStorage.getItem(key) === null) writes[key] = value;
   });
 
+  // Tasks, sessions and presets are counted above; any other key written changes something here too.
+  const counted = [STORAGE_KEYS.TASKS, STORAGE_KEYS.FOCUS_SESSIONS, PRESETS_KEY];
+  const other = Object.keys(writes).filter((key) => !counted.includes(key) && writes[key] !== localStorage.getItem(key)).length;
   writeAll(writes);
-  return { added, updated, removed, sessions, presets };
+  // The app reads a built-in edit in the written list over the built-in, so that preset changed here.
+  const presetsUpdated = builtInsFromFile
+    ? readPresets().filter((preset, i) => i < DEFAULT_PRESETS.length && EDITABLE_PRESET_FIELDS.some((key) => preset[key] !== DEFAULT_PRESETS[i][key])).length
+    : 0;
+  return { added, updated, removed, sessions, presets, ...(presetsUpdated && { presetsUpdated }), ...(other && { other }) };
 }
 
 /**
