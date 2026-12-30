@@ -326,3 +326,54 @@ describe('parseQuickTask: an amount after a month name', () => {
     expect(on('Book flight dec 20 x 2')).toMatchObject({ title: 'Book flight x 2', dueDate: '2026-12-20' });
   });
 });
+
+describe('parseQuickTask: a date next to punctuation', () => {
+  // Friday 21 August 2026, mid-morning.
+  const on = (text) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 7, 21, 10, 0));
+    try {
+      return parseQuickTask(text);
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('reads a date before a comma, colon or mark and keeps the mark', () => {
+    expect(on('call Eva tomorrow, then rest')).toMatchObject({ title: 'call Eva, then rest', dueDate: '2026-08-22' });
+    expect(on('Friday: call')).toMatchObject({ title: 'call', dueDate: '2026-08-28' });
+    expect(on('call on friday!')).toMatchObject({ title: 'call!', dueDate: '2026-08-28' });
+    expect(on('Pay rent aug 25.')).toMatchObject({ title: 'Pay rent.', dueDate: '2026-08-25' });
+    expect(on('Dentist may 5.')).toMatchObject({ title: 'Dentist.', dueDate: '2027-05-05' });
+  });
+
+  it('reads a date in brackets and takes the empty brackets away', () => {
+    expect(on('dentist (tomorrow)')).toMatchObject({ title: 'dentist', dueDate: '2026-08-22' });
+    expect(on('dentist (in 3 days) #health')).toMatchObject({ title: 'dentist', dueDate: '2026-08-24', tags: ['health'] });
+    expect(on('Call the office (2026-09-01) about the key')).toMatchObject({ title: 'Call the office about the key', dueDate: '2026-09-01' });
+    expect(on('Water the plants (on Tuesday)')).toMatchObject({ title: 'Water the plants', dueDate: '2026-08-25' });
+    expect(on('Call Eva (by 2026-12-19), then rest')).toMatchObject({ title: 'Call Eva, then rest', dueDate: '2026-12-19' });
+  });
+
+  it('leaves counters, clock readings, half brackets and a sentence end as they were', () => {
+    expect(on('Write report (1/2) tomorrow')).toMatchObject({ title: 'Write report (1/2)', dueDate: '2026-08-22' });
+    expect(on('Fill tank 3/4.')).toMatchObject({ title: 'Fill tank 3/4.', dueDate: null });
+    expect(on('Watch the film (3:20)')).toMatchObject({ title: 'Watch the film (3:20)', dueDate: null });
+    expect(on('Read John 3:16, then pray').dueDate).toBeNull();
+    expect(on('Pack hat, enjoy the sun.')).toMatchObject({ title: 'Pack hat, enjoy the sun.', dueDate: null });
+    expect(on('Call mom (tomorrow, 3pm)')).toMatchObject({ title: 'Call mom (tomorrow, 3pm)', dueDate: null });
+    expect(on('Dinner (friday or saturday)')).toMatchObject({ title: 'Dinner (friday or saturday)', dueDate: null });
+    expect(on('call tomorrow)').title).toBe('call tomorrow)');
+  });
+
+  it('still leaves a date word inside a longer word alone', () => {
+    expect(on('fix today.js')).toMatchObject({ title: 'fix today.js', dueDate: null });
+    expect(on("tomorrow's plan")).toMatchObject({ title: "tomorrow's plan", dueDate: null });
+    expect(on('pay 1.2.2026')).toMatchObject({ title: 'pay 1.2.2026', dueDate: null });
+  });
+
+  it('still reads an amount before a mark as an amount', () => {
+    expect(on('buy 1/2 kg, eggs')).toMatchObject({ title: 'buy 1/2 kg, eggs', dueDate: null });
+    expect(on('Run march 3 km.')).toMatchObject({ title: 'Run march 3 km.', dueDate: null });
+  });
+});

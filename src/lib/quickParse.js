@@ -21,6 +21,9 @@ const SHORT_DAY = `(?:${Object.keys(WEEKDAY_ALIASES).join('|')})`;
 const TIME = '(?:at\\s+)?(?:\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)|\\d{1,2}:[0-5]\\d)';
 // Units that follow an amount like "1/2".
 const UNIT = '(?:kg|g|l|ml|cups?|tsp|tbsp|lb|oz|m|km|cm|h|min|x)';
+// A date may stand in brackets or before a mark: "(tomorrow)", "friday:".
+const LEAD = '(^|\\s|(?<!\\S)[(\\[])';
+const END = '(?=[)\\],.;:!?]*(?:\\s|$))';
 
 const PRIORITY_MAP = {
   '!high': 'high', '!h': 'high', '!1': 'high', p1: 'high',
@@ -129,12 +132,12 @@ export function parseQuickTask(input) {
   };
   const dateRules = [
     // ISO date: 2026-08-05
-    { re: /(^|\s)(\d{4})-(\d{2})-(\d{2})(?=\s|$)/, run: (m) => realDate(Number(m[2]), Number(m[3]) - 1, Number(m[4])) },
+    { re: new RegExp(`${LEAD}(\\d{4})-(\\d{2})-(\\d{2})${END}`), run: (m) => realDate(Number(m[2]), Number(m[3]) - 1, Number(m[4])) },
     // M/D or M/D/YYYY
     {
       // Without a year, "1/2 kg" is an amount, not the 2nd of January. A year
       // has two digits or four; "1/2/202" is not a date.
-      re: new RegExp(`(^|\\s)(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{4}|\\d{2})|(?!\\s+${UNIT}(?=\\s|$)))(?=\\s|$)`, 'i'),
+      re: new RegExp(`(^|\\s)(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{4}|\\d{2})|(?!\\s+${UNIT}${END}))(?=\\s|$)`, 'i'),
       run: (m) => {
         const month = Number(m[2]) - 1;
         const day = Number(m[3]);
@@ -146,22 +149,22 @@ export function parseQuickTask(input) {
     // Month name + day: "aug 5", "august 5th", "dec 5 2027", "october 5, 2027".
     // A number with a unit after it is an amount: "march 3 km"; "dec 20 x 2" is still a date.
     {
-      re: new RegExp(`(^|\\s)(${MONTH_WORD})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\s+(?!x\\s)${UNIT}(?=\\s|$))${YEAR}(?=\\s|$)`, 'i'),
+      re: new RegExp(`${LEAD}(${MONTH_WORD})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\s+(?!x\\s)${UNIT}${END})${YEAR}${END}`, 'i'),
       run: (m) => monthDay(m[2], m[3], m[4]),
     },
     // Day + month name: "5 oct", "5th october", "5 oct 2027", the way most of the world writes it
     {
-      re: new RegExp(`(^|\\s)(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH_WORD})\\.?${YEAR}(?=\\s|$)`, 'i'),
+      re: new RegExp(`${LEAD}(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH_WORD})\\.?${YEAR}${END}`, 'i'),
       run: (m) => monthDay(m[3], m[2], m[4]),
     },
     // "in 3 days" / "in 2 weeks"
     {
-      re: /(^|\s)in\s+(\d{1,3})\s+(day|days|week|weeks)(?=\s|$)/i,
+      re: new RegExp(`${LEAD}in\\s+(\\d{1,3})\\s+(day|days|week|weeks)${END}`, 'i'),
       run: (m) => addDays(today, Number(m[2]) * (/week/i.test(m[3]) ? 7 : 1)),
     },
     // "next week" / "next monday"
     {
-      re: new RegExp(`(^|\\s)next\\s+(week|${WEEKDAYS.join('|')}|${Object.keys(WEEKDAY_ALIASES).join('|')})(?=\\s|$)`, 'i'),
+      re: new RegExp(`${LEAD}next\\s+(week|${WEEKDAYS.join('|')}|${Object.keys(WEEKDAY_ALIASES).join('|')})${END}`, 'i'),
       run: (m) => {
         const word = m[2].toLowerCase();
         if (word === 'week') return addDays(today, 7);
@@ -171,32 +174,50 @@ export function parseQuickTask(input) {
     },
     // Bare weekday: "monday" anywhere
     {
-      re: new RegExp(`(^|\\s)(${WEEKDAYS.join('|')})(?=\\s|$)`, 'i'),
+      re: new RegExp(`${LEAD}(${WEEKDAYS.join('|')})${END}`, 'i'),
       run: (m) => nextWeekday(WEEKDAYS.indexOf(m[2].toLowerCase())),
     },
     // Short weekday: "fri" only after a date word ("on fri", "this fri") or at
     // the end, before at most a time. "buy sun cream" is about sun cream.
     {
       re: new RegExp(
-        `(^|\\s)(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))(?=\\s|$)`,
+        `${LEAD}(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))${END}`,
         'i'
       ),
       run: (m) => nextWeekday(WEEKDAY_ALIASES[(m[2] || m[3]).toLowerCase()]),
     },
-    { re: /(^|\s)(today|tonight)(?=\s|$)/i, run: () => today },
-    { re: /(^|\s)(tomorrow|tmrw|tmr)(?=\s|$)/i, run: () => addDays(today, 1) },
+    { re: new RegExp(`${LEAD}(today|tonight)${END}`, 'i'), run: () => today },
+    { re: new RegExp(`${LEAD}(tomorrow|tmrw|tmr)${END}`, 'i'), run: () => addDays(today, 1) },
   ];
 
+  // An opening bracket counts only with its closing one right after the date: "(tomorrow)".
+  const wrapped = (m) =>
+    (/[([]/.test(m[1]) || /[([](?:by|on|due|until)\s*$/i.test(text.slice(0, m.index))) === /^[)\]]/.test(text.slice(m.index + m[0].length));
   for (const rule of dateRules) {
     const match = text.match(rule.re);
-    if (match) {
+    if (match && wrapped(match)) {
       const date = rule.run(match);
       if (date && !Number.isNaN(date.getTime())) {
         result.dueDate = toISODate(date);
         // A word that only introduced the date ("by friday", "due tomorrow")
         // goes with it, or the title ends on a dangling "by".
-        const before = text.slice(0, match.index).replace(/\s(?:by|on|due|until)\s*$/i, ' ');
-        text = before + match[1] + text.slice(match.index + match[0].length);
+        let before = text.slice(0, match.index).replace(/(?<=[\s([])(?:by|on|due|until)\s*$/i, '') + match[1];
+        let after = text.slice(match.index + match[0].length);
+        // Brackets that held only the date go with it.
+        if (/[([]\s*$/.test(before) && /^[)\]]/.test(after)) {
+          before = before.replace(/[([]\s*$/, '');
+          after = after.slice(1);
+        }
+        if (/[([]\s*$/.test(before)) {
+          before = before.replace(/\s+$/, '');
+          after = after.replace(/^\s+/, '');
+        }
+        // A mark after the date closes up to the word before, or goes at the start of the line.
+        if (/^[)\],.;:!?]/.test(after)) {
+          before = before.replace(/\s+$/, '');
+          if (!before.trim()) after = after.replace(/^[,.;:!?]+/, '');
+        }
+        text = before + after;
         break;
       }
     }
