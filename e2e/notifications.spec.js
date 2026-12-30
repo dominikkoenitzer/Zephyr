@@ -16,6 +16,25 @@ test.describe('the notification panel', () => {
     await expect(bell(page)).toBeFocused();
   });
 
+  test('a task page that loads late leaves the focus on the bell', async ({ page }) => {
+    await seed(page);
+    let load;
+    const held = new Promise((resolve) => { load = resolve; });
+    await page.route(/\/assets\/TasksPage[^/]*\.js/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('/tasks', { waitUntil: 'commit' });
+    await bell(page).click();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(bell(page)).toBeFocused();
+
+    load();
+    await expect(page.getByRole('textbox', { name: 'Add a task' })).toBeVisible();
+    await expect(bell(page)).toBeFocused();
+  });
+
   test('the single-key shortcuts stand down while it is open', async ({ page }) => {
     await seed(page);
     await page.goto('/tasks');

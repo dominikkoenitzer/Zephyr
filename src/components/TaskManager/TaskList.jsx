@@ -13,6 +13,7 @@ import { Input } from '../ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { localStorageService } from '../../services/localStorage';
+import { actedSinceNavigation } from '../../lib/arrival';
 import { parseQuickTask } from '../../lib/quickParse';
 import { clearCompletedWithUndo, deleteTaskWithUndo, warnStorageFull } from '../../lib/taskActions';
 import {
@@ -87,7 +88,9 @@ const TaskList = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Not autoFocus: Safari would scroll to the field, away from the place Back returns to.
+  // A page that loads late leaves the focus with a person who has gone on, such as into the notifications.
   useLayoutEffect(() => {
+    if (actedSinceNavigation()) return;
     newTaskInputRef.current?.focus({ preventScroll: true });
   }, []);
 

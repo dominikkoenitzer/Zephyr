@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import TaskList from './TaskList';
 import { localStorageService } from '../../services/localStorage';
+import { watchArrival } from '../../lib/arrival';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -75,5 +76,51 @@ describe('TaskList by keyboard', () => {
       .flatMap((button) => [...button.querySelectorAll('span.tabular-nums')]);
     expect(counts.length).toBeGreaterThan(0);
     for (const count of counts) expect(count.className).not.toMatch(/(?:^|\s)opacity-/);
+  });
+});
+
+describe('TaskList as it arrives', () => {
+  const open = (path) => {
+    act(() => root.unmount());
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={[path]}>
+          <TaskList />
+        </MemoryRouter>
+      );
+    });
+    return container.querySelector('input[aria-label="Add a task"]');
+  };
+  let stop;
+  let bell;
+
+  beforeEach(() => {
+    stop = watchArrival({ state: { location: { key: 'a' } }, subscribe: () => () => {} });
+    bell = document.createElement('button');
+    document.body.appendChild(bell);
+    bell.focus();
+  });
+
+  afterEach(() => {
+    stop();
+    bell.remove();
+  });
+
+  it('puts the cursor in the quick add', () => {
+    const field = open('/tasks');
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('leaves the focus where it is after a press since the navigation', () => {
+    bell.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    open('/tasks');
+    expect(document.activeElement).toBe(bell);
+  });
+
+  it('still puts the cursor there when a new task was asked for', () => {
+    bell.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    const field = open('/tasks?new=1');
+    expect(document.activeElement).toBe(field);
   });
 });
