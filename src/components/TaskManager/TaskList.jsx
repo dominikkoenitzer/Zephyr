@@ -204,7 +204,8 @@ const TaskList = () => {
     if (saved) {
       // A row drawn in another group, or no longer shown, takes the editor's opener with it.
       const before = tasks.find((t) => t.id === saved.id);
-      if (listRef.current?.contains(editOpenerRef.current) && placeOf(saved) !== placeOf(before)) {
+      // A task put back after a delete elsewhere had no row, so the opener is another row and stays.
+      if (before && listRef.current?.contains(editOpenerRef.current) && placeOf(saved) !== placeOf(before)) {
         focusAfterEditRef.current = { next: placeOf(saved) ? saved : rowAfter(saved.id) };
       }
       setEditingTask(null);

@@ -113,6 +113,22 @@ describe('the task editor when the task changed in another tab', () => {
     expect(localStorageService.getClearedTasks()).toEqual([]);
   });
 
+  it('closes after putting back a task deleted elsewhere while another row held the focus', () => {
+    localStorageService.saveTasks([task('task-a', 'Send the invoice'), task('task-b', 'Order paper')]);
+    openList();
+    act(() => button('Edit "Send the invoice"').focus());
+    act(() => button('Edit "Order paper"').click());
+
+    act(() => { localStorageService.deleteTask('task-b'); });
+    type(document.getElementById('edit-task-description'), 'A4, white');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    save();
+
+    expect(errors).not.toHaveBeenCalled();
+    expect(stored().map((t) => t.description)).toEqual(['', 'A4, white']);
+    expect(document.getElementById('edit-task-title')).toBeNull();
+  });
+
   it('saves into the twin that was opened when two old tasks share an id and the opened one changed elsewhere', () => {
     const OLD_ID = '1700000000000';
     localStorageService.saveTasks([task(OLD_ID, 'Water the plants', { description: 'Kitchen first' }), task(OLD_ID, 'Book the dentist')]);
