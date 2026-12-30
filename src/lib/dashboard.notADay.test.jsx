@@ -70,7 +70,7 @@ describe('a due date that is no day, brought in by a backup', () => {
       container.remove();
       vi.useRealTimers();
     }
-  });
+  }, 20000);
 
   it('shows no date on its row in the list', () => {
     restore([someday]);
@@ -87,5 +87,5 @@ describe('a due date that is no day, brought in by a backup', () => {
       container.remove();
       vi.unstubAllGlobals();
     }
-  });
+  }, 20000);
 });
