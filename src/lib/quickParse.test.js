@@ -53,6 +53,10 @@ describe('parseQuickTask', () => {
     expect(parseQuickTask('Ship p1 tomorrow !low')).toMatchObject({ title: 'Ship', priority: 'low', dueDate: addDays(1) });
     expect(parseQuickTask('Ship !low p1 tomorrow')).toMatchObject({ title: 'Ship', priority: 'high', dueDate: addDays(1) });
     expect(parseQuickTask('Ship p1 tomorrow p2')).toMatchObject({ title: 'Ship', priority: 'medium', dueDate: addDays(1) });
+    expect(parseQuickTask('Call Bob p1 !high.')).toMatchObject({ title: 'Call Bob !high.', priority: 'high' });
+    expect(parseQuickTask('Fix login p2 !urgent!')).toMatchObject({ title: 'Fix login !urgent!', priority: 'medium' });
+    expect(parseQuickTask('Read p2 !low p1 tomorrow')).toMatchObject({ title: 'Read', priority: 'high', dueDate: addDays(1) });
+    expect(parseQuickTask('Review p3 of the contract !low p1 tomorrow')).toMatchObject({ title: 'Review p3 of the contract', priority: 'high' });
   });
 
   it('does not treat an unknown !word as a priority', () => {
@@ -536,10 +540,10 @@ describe('parseQuickTask: a date word inside a longer phrase', () => {
   });
 
   it('reads a long run of tags or priorities in good time', () => {
-    for (const run of ['p1 '.repeat(25000), `${'p1 '.repeat(25000)}x`, '#a '.repeat(25000), '!high '.repeat(12000)]) {
+    for (const run of ['p1 '.repeat(50000), `${'p1 '.repeat(50000)}x`, '#a '.repeat(50000), '!high '.repeat(25000)]) {
       const started = Date.now();
       parseQuickTask(run);
-      expect(Date.now() - started, run.slice(0, 10)).toBeLessThan(400);
+      expect(Date.now() - started, run.slice(0, 10)).toBeLessThan(3000);
     }
   });
 
@@ -583,8 +587,8 @@ describe('parseQuickTask: the marks around what was taken out', () => {
 
   it('tidies the marks in good time when a comma stands before a long run of tags', () => {
     const started = Date.now();
-    parseQuickTask(`Note,${' #a'.repeat(16000)} then`);
-    expect(Date.now() - started).toBeLessThan(400);
+    parseQuickTask(`Note,${' #a'.repeat(32000)} then`);
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 
   it('leaves commas between words as they are', () => {

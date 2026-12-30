@@ -140,11 +140,12 @@ export function parseQuickTask(input) {
 
   // 2) Priority: !high / !h / !1 (etc.) as a standalone token. p1 / p2 / p3 only
   // at the end, before at most a time and a closing mark: "read p1 of the contract" is about page 1.
-  const lastWords = new RegExp(`^(?:\\s+${TIME})?[.!?]*\\s*$`, 'i');
-  // A p1 passed over that a later token outranks still goes the second time, but leaves the priority alone: "ship p1 tomorrow !low".
-  let outranked = false;
+  const lastWords = new RegExp(`^(?:\\s+(?:![a-z0-9]+|p[123]))*(?:\\s+${TIME})?[.!?]*\\s*$`, 'i');
+  // Each p1 passed over the first time, marked once a later token is taken: the second time it
+  // still goes, but leaves the priority alone, so "ship p1 tomorrow !low" stays low.
+  const outranked = [];
   const takePriority = (again = false) => {
-    let skipped = false;
+    let k = 0;
     // Whether only priority tokens, a time and closing marks follow each token, worked out from the last one back.
     let atEnd = null;
     const endsLine = (all) => {
@@ -159,12 +160,14 @@ export function parseQuickTask(input) {
       atEnd ??= endsLine(all);
       const mapped = PRIORITY_MAP[m[2].toLowerCase()];
       if (!mapped) return false;
-      if (m[2][0] !== '!' && !atEnd[i]) {
-        skipped = true;
+      const isP = m[2][0] !== '!';
+      const beaten = isP && again && outranked[k++];
+      if (isP && !atEnd[i]) {
+        if (!again) outranked.push(false);
         return false;
       }
-      if (skipped) outranked = true;
-      if (!(again && outranked)) result.priority = mapped;
+      if (!again) outranked.fill(true);
+      if (!beaten) result.priority = mapped;
       return true;
     });
   };
