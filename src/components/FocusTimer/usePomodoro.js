@@ -188,6 +188,11 @@ export function usePomodoro() {
   const [autoStartFocus] = useStoreValue(readAutoStartFocus);
 
   const currentPreset = chosenPreset({ presets, selectedPreset });
+  // The preset as the list held it when the editor opened, so Save writes only what was changed here.
+  const [presetOpened, setPresetOpened] = useState(null);
+  if ((editingPreset?.id ?? null) !== (presetOpened?.id ?? null)) {
+    setPresetOpened(editingPreset && (presets.find((p) => p.id === editingPreset.id) || editingPreset));
+  }
   const workTime = currentPreset.workTime;
   const breakTime = currentPreset.shortBreak;
   const longBreakTime = currentPreset.longBreak;
@@ -684,11 +689,16 @@ export function usePomodoro() {
   const handleSavePreset = () => {
     if (!editingPreset || !newPresetName.trim()) return;
     
-    const updatedPreset = { ...editingPreset, name: newPresetName.trim() };
+    const edited = { ...editingPreset, name: newPresetName.trim() };
+    // Only what was changed here is written, so a change made in another tab meanwhile is kept.
+    const opened = presetOpened?.id === editingPreset.id ? presetOpened : editingPreset;
+    const changes = Object.fromEntries(Object.entries(edited).filter(([key, value]) => value !== opened[key]));
     // Read anew by every change to the list: another tab or an import may have added to it since.
     const stored = readPresets();
+    const current = stored.find((p) => p.id === editingPreset.id);
     // One deleted elsewhere while it was edited here is kept, with what was typed.
-    const updatedPresets = stored.some((p) => p.id === editingPreset.id)
+    const updatedPreset = current ? { ...current, ...changes } : edited;
+    const updatedPresets = current
       ? stored.map((p) => (p.id === editingPreset.id ? updatedPreset : p))
       : [...stored, updatedPreset];
 
