@@ -136,12 +136,15 @@ export function nextCleared(previous, tasks, now = new Date()) {
 
 /**
  * Where a task is in the list. Ids were once a bare timestamp, so two tasks can
- * share one; then `original`, the task as the caller read it, says which is meant.
+ * share one; then `original`, the task as the caller read it, says which is meant,
+ * and failing an exact match the one with its title.
  */
 export function indexOfTask(tasks, taskId, original) {
   const same = original ? JSON.stringify(original) : null;
   const exact = same === null ? -1 : tasks.findIndex((task) => task.id === taskId && JSON.stringify(task) === same);
-  return exact !== -1 ? exact : tasks.findIndex((task) => task.id === taskId);
+  if (exact !== -1) return exact;
+  const titled = original ? tasks.findIndex((task) => task.id === taskId && task.title === original.title) : -1;
+  return titled !== -1 ? titled : tasks.findIndex((task) => task.id === taskId);
 }
 
 const DAMAGED_TASKS_KEY = `${STORAGE_KEYS.TASKS}_damaged`;

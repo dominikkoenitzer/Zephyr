@@ -186,25 +186,39 @@ const TaskList = () => {
 
   const saveEdit = () => {
     if (!editingTask?.title?.trim()) return;
-    const updates = {
-      title: editingTask.title.trim(),
-      description: editingTask.description?.trim() || '',
-      priority: editingTask.priority || 'medium',
-      dueDate: editingTask.dueDate
-        ? (editingTask.dueDate.includes('T')
-            ? editingTask.dueDate.split('T')[0]
-            : editingTask.dueDate)
-        : null,
-    };
-    const saved = localStorageService.updateTask(editingTask.id, updates, editOriginal);
+    const fields = (task) => ({
+      title: task.title?.trim() || '',
+      description: task.description?.trim() || '',
+      priority: task.priority || 'medium',
+      dueDate: task.dueDate ? task.dueDate.split('T')[0] : null,
+    });
+    // Only what was changed here is written, so a change made in another tab meanwhile is kept.
+    const opened = fields(editOriginal || editingTask);
+    const updates = Object.fromEntries(
+      Object.entries(fields(editingTask)).filter(([key, value]) => value !== opened[key])
+    );
+    let saved = localStorageService.updateTask(editingTask.id, updates, editOriginal);
+    const gone = !saved && !stillStored(editingTask.id);
+    // An opener that left with a row deleted elsewhere hands focus to the row put back, else the quick add.
+    const openerGone = gone && !editOpenerRef.current?.isConnected;
+    if (gone && Object.keys(updates).length === 0) {
+      // Deleted elsewhere and nothing typed here: there is nothing to keep, so the editor only closes.
+      if (openerGone) focusAfterEditRef.current = { next: null };
+      setEditingTask(null);
+      return;
+    }
+    // Deleted in another tab while open: Save puts it back with the edit rather than dropping what was typed.
+    if (gone) saved = localStorageService.addTask({ ...(editOriginal || editingTask), ...updates });
     if (saved) {
       // A row drawn in another group, or no longer shown, takes the editor's opener with it.
       const before = tasks.find((t) => t.id === saved.id);
-      if (listRef.current?.contains(editOpenerRef.current) && placeOf(saved) !== placeOf(before)) {
+      if (openerGone) {
+        focusAfterEditRef.current = { next: placeOf(saved) ? saved : null };
+      } else if (before && listRef.current?.contains(editOpenerRef.current) && placeOf(saved) !== placeOf(before)) {
         focusAfterEditRef.current = { next: placeOf(saved) ? saved : rowAfter(saved.id) };
       }
       setEditingTask(null);
-    } else if (stillStored(editingTask.id)) {
+    } else {
       warnStorageFull();
     }
   };

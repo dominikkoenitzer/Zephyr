@@ -37,19 +37,25 @@ const stoodBefore = (other, taskId) => {
   return order ? order.indexOf(other) < order.indexOf(taskId) : undefined;
 };
 
-/** Put a task back next to the tasks it stood between, else at its old index. False if the write failed. */
-const restoreAt = (task, index) => {
-  const tasks = localStorageService.getTasks();
+/** Put a task into `tasks` next to the tasks it stood between, else at its old index. False if it was there already. */
+const placeAt = (tasks, task, index) => {
   // A shared id does not say which task is back, so there the whole task is compared.
   const shared = sharedIds.has(task.id);
-  if (tasks.some((t) => t.id === task.id && (!shared || JSON.stringify(t) === JSON.stringify(task)))) return true;
+  if (tasks.some((t) => t.id === task.id && (!shared || JSON.stringify(t) === JSON.stringify(task)))) return false;
   // Nor does it say which of them stood where, so there the old index decides.
   const sides = shared ? [] : tasks.map((t) => stoodBefore(t.id, task.id));
   const lastBefore = sides.lastIndexOf(true);
   const firstAfter = sides.indexOf(false);
   const at = lastBefore !== -1 ? lastBefore + 1 : firstAfter !== -1 ? firstAfter : Math.min(index, tasks.length);
   tasks.splice(at, 0, task);
-  return localStorageService.saveTasks(tasks);
+  return true;
+};
+
+/** Put tasks back, in the given order, with one write. False if the write failed. */
+const restoreAll = (entries) => {
+  const tasks = localStorageService.getTasks();
+  const placed = entries.map(({ task, index }) => placeAt(tasks, task, index));
+  return !placed.some(Boolean) || localStorageService.saveTasks(tasks);
 };
 
 /** An Undo that was not saved keeps its toast open, so it can be pressed again. */
@@ -72,7 +78,7 @@ export function deleteTaskWithUndo(taskId, original) {
 
   toast('Task deleted', {
     description: removed.title,
-    action: { label: 'Undo', onClick: (event) => keepToastUnless(restoreAt(removed, index), event) },
+    action: { label: 'Undo', onClick: (event) => keepToastUnless(restoreAll([{ task: removed, index }]), event) },
   });
   return removed;
 }
@@ -99,9 +105,8 @@ export function clearCompletedWithUndo() {
     action: {
       label: 'Undo',
       onClick: (event) => {
-        // Re-insert in original order so earlier indices are valid again.
-        const saved = removed.map(({ task, index }) => restoreAt(task, index));
-        keepToastUnless(saved.every(Boolean), event);
+        // Re-insert in original order so earlier indices are valid again, with one write for all.
+        keepToastUnless(restoreAll(removed), event);
       },
     },
   });

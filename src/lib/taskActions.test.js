@@ -58,6 +58,30 @@ describe('clearCompletedWithUndo', () => {
     expect(ids()).toEqual(['a', 'b', 'c', 'd']);
   });
 
+  it('puts back many cleared tasks with one write and one change event', () => {
+    const many = Array.from({ length: 800 }, (_, i) => task(`t${i}`, i % 3 !== 1));
+    localStorageService.saveTasks(many);
+    clearCompletedWithUndo();
+    const onUndo = undo();
+
+    const setItem = Storage.prototype.setItem;
+    let writes = 0;
+    let events = 0;
+    const count = () => { events += 1; };
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+      if (key === 'zephyr_tasks') writes += 1;
+      return setItem.call(this, key, value);
+    });
+    window.addEventListener('zephyr:change', count);
+    onUndo({ preventDefault() {} });
+    window.removeEventListener('zephyr:change', count);
+    vi.restoreAllMocks();
+
+    expect(writes).toBe(1);
+    expect(events).toBe(1);
+    expect(ids()).toEqual(many.map((t) => t.id));
+  });
+
   it('says "Nothing to clear" when nothing is completed', () => {
     localStorageService.saveTasks([task('a'), task('b')]);
     expect(clearCompletedWithUndo()).toBe(0);
@@ -140,7 +164,7 @@ describe('a write that fails', () => {
     expect(ids()).toEqual(['a', 'b', 'c']);
   });
 
-  it('keeps the clear toast open when Undo put back only some of the tasks', () => {
+  it('keeps the clear toast open when the one write of its Undo is refused, with no task half put back', () => {
     localStorageService.saveTasks([task('a', true), task('b'), task('c', true)]);
     clearCompletedWithUndo();
     const onUndo = undo();
@@ -149,13 +173,14 @@ describe('a write that fails', () => {
     let writes = 0;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
       writes += 1;
-      if (writes === 2) throw new Error('QuotaExceededError');
+      if (writes === 1) throw new Error('QuotaExceededError');
       return setItem.call(this, key, value);
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(pressUndo(onUndo)).toBe(true);
+    expect(writes).toBe(1);
     vi.restoreAllMocks();
-    expect(ids()).toEqual(['a', 'b']);
+    expect(ids()).toEqual(['b']);
 
     expect(pressUndo(onUndo)).toBe(false);
     expect(ids()).toEqual(['a', 'b', 'c']);
