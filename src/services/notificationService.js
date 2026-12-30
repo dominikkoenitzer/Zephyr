@@ -37,7 +37,7 @@ export const isNotificationList = (value) => Array.isArray(value) && value.every
 
 /** The task and day of an overdue reminder's key, `task:<id>:overdue:<day>`; null for a key of any other form. */
 const overdueOf = (key) => {
-  const match = typeof key === 'string' ? /^task:(.*):overdue:(\d{4}-\d{2}-\d{2})$/.exec(key) : null;
+  const match = typeof key === 'string' ? /^task:(.*):overdue:(\d{4}-\d{2}-\d{2})$/s.exec(key) : null;
   return match ? { task: match[1], day: match[2] } : null;
 };
 

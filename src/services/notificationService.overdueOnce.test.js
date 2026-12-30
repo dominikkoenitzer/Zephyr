@@ -108,6 +108,15 @@ describe('notificationService: one entry per overdue task', () => {
     ]);
   });
 
+  it('keeps one entry for a task whose id from a backup holds a line break', () => {
+    localStorageService.saveTasks(overdueTasks(['a\nb', 'b']));
+    for (let day = 1; day <= 3; day += 1) {
+      vi.setSystemTime(at(day));
+      notificationService.checkTaskDueDates();
+    }
+    expect(stored().map((n) => n.dedupeKey)).toEqual([`task:b:overdue:${dayKey(at(3))}`, `task:a\nb:overdue:${dayKey(at(3))}`]);
+  });
+
   it('loses no older entry and chimes once when storage refuses the write', () => {
     localStorageService.saveTasks(overdueTasks(['a', 'b']));
     notificationService.checkTaskDueDates();
