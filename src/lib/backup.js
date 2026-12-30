@@ -311,12 +311,28 @@ const readJson = (raw, fallback) => {
   return parsed.ok ? parsed.value : fallback;
 };
 
+// Calendar days from one date to another, midnight to midnight and rounded, as updateStreak counts them.
+const calendarDays = (from, to) => Math.round((new Date(to).setHours(0, 0, 0, 0) - new Date(from).setHours(0, 0, 0, 0)) / 86_400_000);
+
+/** Two streaks as one run, when the older reaches the day before the newer begins or into it and the run grows; else null. */
+function joinStreaks(a, b) {
+  if (!isObject(a) || !isObject(b) || !time(a.lastDate) || !time(b.lastDate)) return null;
+  const [older, newer] = time(a.lastDate) <= time(b.lastDate) ? [a, b] : [b, a];
+  const olderCount = Number(older.count) || 0;
+  const newerCount = Number(newer.count) || 0;
+  const gap = calendarDays(time(older.lastDate), time(newer.lastDate));
+  if (olderCount < 1 || newerCount < 1 || gap < 1 || gap > newerCount) return null;
+  const count = Math.max(newerCount, gap + olderCount);
+  return count > newerCount ? { ...newer, count } : null;
+}
+
 /**
  * Add a validated backup to what this device already has. Tasks and sessions
  * are merged (mergeTaskRecords, mergeSessions); the streak and the last
- * session keep whichever is later. The file's own presets join the ones here,
- * matched by id. Settings, the theme and every other key are written only where
- * this device has none, so a merge never changes a choice made here.
+ * session keep whichever is later, but two streak runs that meet count as
+ * one. The file's own presets join the ones here, matched by id. Settings,
+ * the theme and every other key are written only where this device has
+ * none, so a merge never changes a choice made here.
  *
  * @returns {{ added: number, updated: number, removed: number, sessions: number, presets: number, presetsUpdated?: number, other?: number }} tasks
  *   added, updated and removed, sessions and presets added, and only when not zero: built-in presets the file
@@ -376,7 +392,9 @@ export function mergeBackup(backup) {
     const diff = mine ? time(stampOf(theirs)) - time(stampOf(mine)) : 1;
     if (diff > 0 || (diff === 0 && tieBreak(theirs, mine))) writes[key] = data[key];
   };
-  later(STORAGE_KEYS.FOCUS_STREAK, (s) => s?.lastDate, (a, b) => (Number(a?.count) || 0) > (Number(b?.count) || 0));
+  const joined = joinStreaks(readJson(localStorage.getItem(STORAGE_KEYS.FOCUS_STREAK), null), readJson(data[STORAGE_KEYS.FOCUS_STREAK], null));
+  if (joined) writes[STORAGE_KEYS.FOCUS_STREAK] = JSON.stringify(joined);
+  else later(STORAGE_KEYS.FOCUS_STREAK, (s) => s?.lastDate, (a, b) => (Number(a?.count) || 0) > (Number(b?.count) || 0));
   later(STORAGE_KEYS.LAST_SESSION, (s) => s?.completedAt);
 
   const merged = new Set([STORAGE_KEYS.TASKS, STORAGE_KEYS.FOCUS_SESSIONS, STORAGE_KEYS.FOCUS_STREAK, STORAGE_KEYS.LAST_SESSION, PRESETS_KEY]);
