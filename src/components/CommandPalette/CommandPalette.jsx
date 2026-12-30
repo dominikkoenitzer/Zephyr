@@ -10,6 +10,7 @@ import { Dialog, DialogOverlay, DialogPortal } from '../ui/dialog';
 import { cn, isComposing } from '../../lib/utils';
 import { downloadBackup } from '../../lib/backup';
 import { clearCompletedWithUndo } from '../../lib/taskActions';
+import { dueDayKey } from '../../lib/taskFilters';
 import { localStorageService } from '../../services/localStorage';
 import { searchService } from '../../services/searchService';
 import { useGoTo } from '../../hooks/useGoTo';
@@ -42,8 +43,9 @@ const rank = (item, tokens) => {
 };
 
 const dueLabel = (dueDate) => {
-  if (!dueDate) return null;
-  const [y, m, d] = String(dueDate).split('T')[0].split('-').map(Number);
+  const key = dueDayKey(dueDate);
+  if (!key) return null;
+  const [y, m, d] = key.split('-').map(Number);
   const date = new Date(y, m - 1, d);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -228,7 +230,7 @@ function CommandPalette({ open, onOpenChange, onShowShortcuts, onNewTask }) {
       group: 'Tasks',
       label: task.title,
       hint: task.completed ? 'Done' : dueLabel(task.dueDate),
-      icon: task.completed ? CheckCheck : task.dueDate ? Calendar : SquareCheck,
+      icon: task.completed ? CheckCheck : dueDayKey(task.dueDate) ? Calendar : SquareCheck,
       run: () => go(`/tasks?task=${encodeURIComponent(task.id)}`),
     }));
 

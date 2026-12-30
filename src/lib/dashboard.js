@@ -1,6 +1,6 @@
 // The figures on the dashboard, as pure functions of tasks, sessions and "now",
 // so the numbers are testable and Home stays a renderer.
-import { bucketOf, sortByUrgency, toDayKey } from './taskFilters';
+import { bucketOf, dueDayKey, sortByUrgency, toDayKey } from './taskFilters';
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -118,7 +118,7 @@ export const upNext = (tasks) => sortByUrgency(tasks.filter((t) => !t.completed)
 
 /** The next few dated tasks, soonest first. */
 export const dueSoon = (tasks, limit = 5) =>
-  sortByUrgency(tasks.filter((t) => !t.completed && t.dueDate)).slice(0, limit);
+  sortByUrgency(tasks.filter((t) => !t.completed && dueDayKey(t.dueDate))).slice(0, limit);
 
 /** Latest focus sessions first. */
 export const recentSessions = (sessions, limit = 4) =>
@@ -179,9 +179,9 @@ export const formatMinutes = (minutes) => {
 
 /** How a due day reads next to a task: "Today", "2 days late", "Fri 2 Oct". */
 export const dueLabel = (dueDate, now = new Date()) => {
-  if (!dueDate) return 'No date';
+  const key = dueDayKey(dueDate);
+  if (!key) return 'No date';
   const today = toDayKey(now);
-  const key = String(dueDate).split('T')[0];
   const [y, mo, d] = key.split('-').map(Number);
   const due = new Date(y, mo - 1, d);
   const [ty, tm, td] = today.split('-').map(Number);

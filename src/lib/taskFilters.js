@@ -32,8 +32,13 @@ const pad = (n) => String(n).padStart(2, '0');
 export const toDayKey = (date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
-/** Day key for a stored due date (`YYYY-MM-DD` or a full ISO string). */
-export const dueDayKey = (value) => (value ? String(value).split('T')[0] : null);
+/** Day key for a stored due date (`YYYY-MM-DD` or a full ISO string); text that names no day reads as none. */
+export const dueDayKey = (value) => {
+  if (!value) return null;
+  const day = String(value).split('T')[0];
+  const [y, m, d] = day.split('-').map(Number);
+  return Number.isNaN(new Date(y, m - 1, d).getTime()) ? null : day;
+};
 
 /** Today's key. Passed around explicitly so tests never depend on the clock. */
 export const todayKey = (now = new Date()) => toDayKey(now);
