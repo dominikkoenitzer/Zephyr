@@ -73,9 +73,9 @@ function TopBar({ onSearchClick }) {
   useEffect(() => {
     if (!showNotifications) return undefined;
     // Escape closes the panel from anywhere and puts focus back on the bell,
-    // so a keyboard user lands where they opened it.
+    // so a keyboard user lands where they opened it. An Escape a dialog on top already took is not the panel's.
     const handleEscape = (event) => {
-      if (event.key !== 'Escape' || isComposing(event)) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || isComposing(event)) return;
       setShowNotifications(false);
       bellRef.current?.focus();
     };
