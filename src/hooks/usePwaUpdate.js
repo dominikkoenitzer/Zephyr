@@ -23,7 +23,9 @@ export function usePwaUpdate() {
     let takenOver = false;
 
     const showUpdate = () => {
+      // One offer at a time: the registration can report the same waiting worker twice.
       toast('A new version of Zephyr is ready', {
+        id: 'pwa-update',
         description: 'Reload to pick it up. Your data is untouched either way.',
         duration: Infinity,
         action: {
