@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import {
   Play, Pause, SkipForward, Maximize2, PictureInPicture2, RotateCcw, Plus, Trash2, Edit2, Target,
 } from 'lucide-react';
-import { cn } from '../../lib/utils';
+import { cn, ignoreHeldEnter } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { NightSurface } from '../ui/night-surface';
@@ -291,6 +291,7 @@ const PomodoroTimer = () => {
                     <button
                       type="button"
                       aria-pressed={isSelected}
+                      onKeyDown={ignoreHeldEnter}
                       onClick={(e) => {
                         e.stopPropagation();
                         handlePresetChange(preset.id);
