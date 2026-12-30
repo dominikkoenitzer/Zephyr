@@ -71,6 +71,7 @@ describe('typing into the preset lengths', () => {
     ['2.5', 'preset-work-time'],
     ['7,5', 'preset-work-time'],
     ['1.0', 'preset-work-time'],
+    ['6 9', 'preset-work-time'],
     ['-5', 'preset-work-time'],
     ['2.5', 'preset-long-break'],
     ['7,5', 'preset-short-break'],

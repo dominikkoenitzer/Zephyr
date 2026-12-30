@@ -52,7 +52,8 @@ const CustomNumberInput = React.forwardRef(({
     setDisplayValue(inputValue)
     if (!isWhole(inputValue) || Number(inputValue) < min) return
     const clampedValue = Math.min(Number(inputValue), max)
-    setDisplayValue(clampedValue)
+    // A space after the number stays too, or the next digit would join: "6 9" is not 69.
+    if (!/\s$/.test(inputValue) || clampedValue !== Number(inputValue)) setDisplayValue(clampedValue)
     onChange?.({ target: { value: clampedValue } })
   }
 
