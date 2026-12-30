@@ -138,7 +138,10 @@ export function parseQuickTask(input) {
   // 2) Priority: !high / !h / !1 (etc.) as a standalone token. p1 / p2 / p3 only
   // at the end, before at most a time and a closing mark: "read p1 of the contract" is about page 1.
   const lastWords = new RegExp(`^(?:\\s+${TIME})?[.!?]*\\s*$`, 'i');
-  const takePriority = () => {
+  // A p1 passed over that a later token outranks still goes the second time, but leaves the priority alone: "ship p1 tomorrow !low".
+  let outranked = false;
+  const takePriority = (again = false) => {
+    let skipped = false;
     // Whether only priority tokens, a time and closing marks follow each token, worked out from the last one back.
     let atEnd = null;
     const endsLine = (all) => {
@@ -152,8 +155,13 @@ export function parseQuickTask(input) {
     takeOut(/(^|\s)(![a-z0-9]+(?=\s|$)|p[123](?=[.!?]*(?:\s|$)))/gi, (m, i, all) => {
       atEnd ??= endsLine(all);
       const mapped = PRIORITY_MAP[m[2].toLowerCase()];
-      if (!mapped || (m[2][0] !== '!' && !atEnd[i])) return false;
-      result.priority = mapped;
+      if (!mapped) return false;
+      if (m[2][0] !== '!' && !atEnd[i]) {
+        skipped = true;
+        return false;
+      }
+      if (skipped) outranked = true;
+      if (!(again && outranked)) result.priority = mapped;
       return true;
     });
   };
@@ -307,7 +315,7 @@ export function parseQuickTask(input) {
   }
 
   // A p1 that stood before the date is at the end now: "ship p1 tomorrow".
-  takePriority();
+  takePriority(true);
 
   // 4) A time of day with no date: today while it is still ahead, otherwise
   // tomorrow. It stays in the title, since the task has nowhere else to keep

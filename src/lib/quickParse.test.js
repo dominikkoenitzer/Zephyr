@@ -50,6 +50,9 @@ describe('parseQuickTask', () => {
     expect(parseQuickTask('Ship p1 !low')).toMatchObject({ title: 'Ship', priority: 'low' });
     expect(parseQuickTask('Ship p1 tomorrow.')).toMatchObject({ title: 'Ship.', priority: 'high', dueDate: addDays(1) });
     expect(parseQuickTask('Ship p2 tomorrow #work!')).toMatchObject({ title: 'Ship!', priority: 'medium', tags: ['work'] });
+    expect(parseQuickTask('Ship p1 tomorrow !low')).toMatchObject({ title: 'Ship', priority: 'low', dueDate: addDays(1) });
+    expect(parseQuickTask('Ship !low p1 tomorrow')).toMatchObject({ title: 'Ship', priority: 'high', dueDate: addDays(1) });
+    expect(parseQuickTask('Ship p1 tomorrow p2')).toMatchObject({ title: 'Ship', priority: 'medium', dueDate: addDays(1) });
   });
 
   it('does not treat an unknown !word as a priority', () => {
