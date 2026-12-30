@@ -11,8 +11,8 @@ let saved;
 
 const start = { id: 'custom-1', name: 'Reading', workTime: 1500, shortBreak: 300, longBreak: 900, sessionsUntilLongBreak: 4, color: '#123456' };
 
-function Editor() {
-  const [preset, setPreset] = useState(start);
+function Editor({ initial = start }) {
+  const [preset, setPreset] = useState(initial);
   return (
     <PresetSettingsDialog open onOpenChange={() => {}} preset={preset} onPresetChange={setPreset} name="Reading"
       onNameChange={() => {}} colorDraft="#123456" onColorDraftChange={() => {}} colorHex="#123456"
@@ -95,6 +95,8 @@ describe('typing into the preset lengths', () => {
   it('puts the old length back when a field is left empty', () => {
     empty('preset-short-break');
     expect(field('preset-short-break').value).toBe('');
+    // An emptied field is not a mistake yet.
+    expect(field('preset-short-break').hasAttribute('aria-invalid')).toBe(false);
     expect(save()).toMatchObject({ workTime: 1500, shortBreak: 300, longBreak: 900, sessionsUntilLongBreak: 4 });
     expect(field('preset-short-break').value).toBe('5');
   });
@@ -118,5 +120,22 @@ describe('typing into the preset lengths', () => {
     expect(save()).toEqual({ ...start, workTime: 1800, shortBreak: 420, longBreak: 1200, sessionsUntilLongBreak: 6 });
     expect(['preset-work-time', 'preset-short-break', 'preset-long-break', 'preset-sessions'].map((id) => field(id).value))
       .toEqual(['30', '7', '20', '6']);
+  });
+
+  it('reads a pasted number with spaces around it', () => {
+    act(() => field('preset-work-time').focus());
+    act(() => {
+      setValue.call(field('preset-work-time'), ' 45 ');
+      field('preset-work-time').dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(save().workTime).toBe(2700);
+    expect(field('preset-work-time').value).toBe('45');
+  });
+
+  it('leaves a length under a minute alone when the field is left with text that is not a number', () => {
+    act(() => root.render(<Editor key="short" initial={{ ...start, workTime: 30 }} />));
+    typeKeys('preset-work-time', 'x');
+    expect(save().workTime).toBe(30);
+    expect(field('preset-work-time').value).toBe('1');
   });
 });

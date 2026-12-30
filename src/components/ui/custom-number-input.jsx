@@ -28,8 +28,8 @@ const CustomNumberInput = React.forwardRef(({
     setDisplayValue(value || min)
   }, [value, min])
 
-  // Whole minutes only: a separator, a sign or an empty field is not a number yet.
-  const isWhole = (text) => /^\d+$/.test(String(text))
+  // Whole minutes only: a separator, a sign or an empty field is not a number yet; spaces around it are.
+  const isWhole = (text) => /^\s*\d+\s*$/.test(String(text))
   // What the field held when focus came in, put back when it is left without a whole number.
   const heldOnFocus = React.useRef(null)
   const current = isWhole(displayValue) ? Number(displayValue) : (value || min)
@@ -63,9 +63,13 @@ const CustomNumberInput = React.forwardRef(({
       if (clampedValue !== Number(displayValue)) onChange?.({ target: { value: clampedValue } })
       return
     }
-    const heldValue = heldOnFocus.current ?? (value || min)
-    setDisplayValue(heldValue)
-    if (heldValue !== value) onChange?.({ target: { value: heldValue } })
+    const heldValue = heldOnFocus.current ?? value
+    if (heldValue >= min && heldValue !== value) {
+      setDisplayValue(heldValue)
+      onChange?.({ target: { value: heldValue } })
+    } else {
+      setDisplayValue(value || min)
+    }
   }
 
   return (
@@ -89,9 +93,9 @@ const CustomNumberInput = React.forwardRef(({
           ref={ref}
           value={displayValue}
           onChange={handleInputChange}
-          onFocus={() => { heldOnFocus.current = value || min }}
+          onFocus={() => { heldOnFocus.current = value }}
           onBlur={handleBlur}
-          aria-invalid={!isWhole(displayValue) || Number(displayValue) < min || undefined}
+          aria-invalid={(displayValue !== '' && (!isWhole(displayValue) || Number(displayValue) < min)) || undefined}
           className={cn(
             "flex h-11 w-full rounded-2xl border-0 bg-accent px-3 py-2 text-center text-[15px] font-semibold tabular-nums focus-visible:bg-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
             className
