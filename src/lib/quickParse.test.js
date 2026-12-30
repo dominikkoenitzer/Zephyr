@@ -442,4 +442,15 @@ describe('parseQuickTask: a date word inside a longer phrase', () => {
     expect(on('Lunch the day after tomorrow, book on friday')).toMatchObject({ title: 'Lunch the day after tomorrow, book', dueDate: '2027-01-01' });
     expect(on('Lunch the day after tomorrow at 3pm')).toMatchObject({ title: 'Lunch the day after tomorrow at 3pm', dueDate: null });
   });
+
+  it('leaves a span or a choice of days whole and takes no date from it', () => {
+    expect(on('Move from monday to friday')).toMatchObject({ title: 'Move from monday to friday', dueDate: null });
+    expect(on('Monday or Tuesday call')).toMatchObject({ title: 'Monday or Tuesday call', dueDate: null });
+    expect(on('Meet 5 to 6 march')).toMatchObject({ title: 'Meet 5 to 6 march', dueDate: null });
+    expect(on('Party 12/25 or 12/26')).toMatchObject({ title: 'Party 12/25 or 12/26', dueDate: null });
+    expect(on('Gym monday, wednesday and friday')).toMatchObject({ title: 'Gym monday, wednesday and friday', dueDate: null });
+    expect(on('Move from monday to friday at 3pm')).toMatchObject({ title: 'Move from monday to friday at 3pm', dueDate: null });
+    expect(on('Call mom and dad tomorrow')).toMatchObject({ title: 'Call mom and dad', dueDate: '2026-12-31' });
+    expect(on('Monday or Tuesday call, book on friday')).toMatchObject({ title: 'Monday or Tuesday call, book', dueDate: '2027-01-01' });
+  });
 });

@@ -23,6 +23,10 @@ const TIME = '(?:at\\s+)?(?:\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)|\\d{1,2}:[0-5]\\
 const JOIN = '(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|till|about|around|via|when|while|if|but|so)';
 // A number with any other word after it counts that word: "1/2 kg", "1/2 price shoes", "may 2 people".
 const countsWord = (free = JOIN) => `\\s+(?!(?:${free})(?![a-z]))[a-z\\u00c0-\\uffff]`;
+// A word that can start a date, and the words that join two of them into a span or a choice.
+const DAYWORD = `(?:${WEEKDAYS.join('|')}|${SHORT_DAY}|${MONTH_WORD}|today|tonight|tomorrow|tmrw|tmr|next)(?![a-z])`;
+const DAYISH = `(?:\\d|${DAYWORD})`;
+const SPAN = '(?:to|or|and|through|thru|till|until|-|\u2013)';
 // A date may stand in brackets or before a mark: "(tomorrow)", "friday:".
 const LEAD = '((?:^|\\s)[(\\[]?)';
 const END = '(?=[)\\],.;:!?]*(?:\\s|$))';
@@ -197,11 +201,22 @@ export function parseQuickTask(input) {
     (/[([]/.test(m[1]) || /[([](?:by|on|due|until)\s*$/i.test(text.slice(0, m.index))) === /^[)\]]/.test(text.slice(m.index + m[0].length));
   // A date after "after" or "the day before" names some other day: "the day after tomorrow".
   const otherDay = (m) => /(?:^|\s)(?:after|day\s+before)\s+[([]?$/i.test(text.slice(0, m.index) + m[1]);
+  // One end of a span, a choice or a list: "from monday to friday", "monday or tuesday", "5 to 6 march".
+  const inSpan = (m) => {
+    const before = text.slice(0, m.index) + m[1];
+    const after = text.slice(m.index + m[0].length);
+    return (
+      /(?:^|\s)(?:from|between)\s+[([]?$/i.test(before) ||
+      new RegExp(`(?:^|\\s)(?:${DAYISH}\\S*\\s+${SPAN}|${DAYWORD},)\\s+[([]?$`, 'i').test(before) ||
+      new RegExp(`^[)\\]]?\\s+${SPAN}\\s+${DAYISH}`, 'i').test(after) ||
+      (/[a-z]$/i.test(m[0]) && new RegExp(`^,\\s*${DAYWORD}`, 'i').test(after))
+    );
+  };
   // A date passed over that way leaves the day open, so a time of day picks none either.
   let passedOver = false;
   const counts = (m) => {
     if (!wrapped(m)) return false;
-    if (!otherDay(m)) return true;
+    if (!otherDay(m) && !inSpan(m)) return true;
     passedOver = true;
     return false;
   };
