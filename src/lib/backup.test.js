@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
-  applyBackup, backupCounts, backupFileName, collectBackupData, deleteAllData, isBackupKey, isValidBackup,
+  BACKUP_VERSION, applyBackup, backupCounts, backupFileName, collectBackupData, deleteAllData, isBackupKey, isValidBackup,
   lastBackupLabel, mergeBackup, mergeSessions, mergeSummary, mergeTaskRecords, readBackup, requestPersistentStorage,
   downloadBackup, resetPersistRequest, restoreSummary, shouldAskPersist, splitFileName, wipeAllData,
 } from './backup';
@@ -381,6 +381,13 @@ describe('readBackup', () => {
     expect(readBackup(JSON.stringify({ app: 'zephyr', data: { zephyr_tasks: tasks } })).ok).toBe(true);
   });
 
+  it('refuses a backup from the version right after this one as unreadable', () => {
+    const tasks = record([T('a')]);
+    expect(readBackup(JSON.stringify({ app: 'zephyr', version: BACKUP_VERSION + 1, data: { zephyr_tasks: tasks } })))
+      .toEqual({ ok: false, reason: 'unreadable' });
+    expect(readBackup(JSON.stringify({ app: 'zephyr', version: BACKUP_VERSION, data: { zephyr_tasks: tasks } })).ok).toBe(true);
+  });
+
   it('refuses a file whose version is present but not a whole number', () => {
     const tasks = record([T('a')]);
     ['2', null, 1.5, true, { major: 1 }, [1]].forEach((version) =>
@@ -690,6 +697,16 @@ describe('mergeSessions', () => {
     const merged = mergeSessions([{ duration: 1500 }, null], [{ duration: 1500 }, { duration: 300 }]);
     expect(merged.added).toBe(1);
     expect(mergeSessions(merged.sessions, [{ duration: 300 }]).added).toBe(0);
+  });
+
+  it.each([
+    ['with an id', { id: 's9', date: '2026-10-04T08:00:00.000Z', duration: 1500, type: 'work' }],
+    ['without an id', { date: '2026-10-04T08:00:00.000Z', duration: 1500, type: 'work' }],
+  ])('adds a session the file holds twice, %s, once to an empty log', (_label, session) => {
+    expect(mergeBackup(file({ zephyr_focus_sessions: JSON.stringify([session, { ...session }]) })).sessions).toBe(1);
+    expect(JSON.parse(localStorage.getItem('zephyr_focus_sessions'))).toEqual([session]);
+    const other = { date: '2026-10-05T08:00:00.000Z', duration: 300, type: 'work' };
+    expect(mergeSessions([], [session, other, { ...session }])).toMatchObject({ added: 2, sessions: [session, other] });
   });
 });
 

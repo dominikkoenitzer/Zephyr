@@ -7,6 +7,7 @@ import { seenAndTappable } from '../../touch-screen.testkit';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const DESKTOP = { width: 1280, hover: true };
+const TOUCH_LAPTOP = { width: 1280, hover: true, touch: true };
 
 let container; let root;
 afterEach(() => { act(() => root.unmount()); container.remove(); });
@@ -24,5 +25,10 @@ describe('the Delete button of a notification', () => {
 
   it('still waits for hover on a mouse screen', () => {
     expect(seenAndTappable(renderDelete(), DESKTOP).seen).toBe(false);
+  });
+
+  it('is in sight on a laptop with a touch screen, where a finger could tap it', () => {
+    // The browser sets hover before it looks where a tap lands, so a button hidden until hover would still be pressed.
+    expect(seenAndTappable(renderDelete(), TOUCH_LAPTOP)).toEqual({ seen: true, tappable: true });
   });
 });
