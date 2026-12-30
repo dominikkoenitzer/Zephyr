@@ -366,14 +366,26 @@ export function usePomodoro() {
     // Anchor the session to a wall-clock end time. Browsers throttle
     // setInterval in background tabs, so remaining time is computed from
     // Date.now() on every tick instead of counted down, so there is no drift.
-    const endAt = Date.now() + timeLeftRef.current * 1000;
+    let endAt = Date.now() + timeLeftRef.current * 1000;
     endAtRef.current = endAt;
+    let lastTick = Date.now();
+    let lastBeat = performance.now();
     let completed = false;
     const tick = () => {
       if (completed) return;
       // Ended, reset or started anew elsewhere: that timer is followed, and this countdown is over.
       if (followNewerRef.current()) return;
-      const remaining = Math.max(0, Math.round((endAt - Date.now()) / 1000));
+      const now = Date.now();
+      const beat = performance.now();
+      // A wall clock behind the page's own steady one was set back: the end moves back with it, so no time is added.
+      const setBack = lastTick + (beat - lastBeat) - now;
+      if (setBack > 1000) {
+        endAt -= setBack;
+        endAtRef.current = endAt;
+      }
+      lastTick = now;
+      lastBeat = beat;
+      const remaining = Math.max(0, Math.round((endAt - now) / 1000));
       setTimeLeft(remaining);
       if (remaining === 0) {
         completed = true;
