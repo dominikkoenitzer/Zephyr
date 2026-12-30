@@ -170,7 +170,8 @@ const TaskList = () => {
     localStorageService.saveOnboarding({ taskAdded: true });
     // A filter that would hide the new task is dropped, view and tag each on its own, so it stays in sight.
     if (!filterActive([added], { view }, todayKey()).length) chooseView('all');
-    if (!filterActive([added], { tag: tagFilter }).length) chooseTag('');
+    // A saved tag no task carried any more must not wake up as a filter when this one brings it back.
+    if ((savedTag && !tagFilter) || !filterActive([added], { tag: tagFilter }).length) chooseTag('');
 
     // Keep the input focused so you can add several tasks in a row.
     setNewTask('');

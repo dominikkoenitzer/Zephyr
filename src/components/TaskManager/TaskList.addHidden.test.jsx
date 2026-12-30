@@ -110,6 +110,17 @@ describe('a task added while a filter would hide it', () => {
   });
 });
 
+describe('a task added with a tag the list was filtered by long ago', () => {
+  it('leaves every other task in sight', () => {
+    localStorageService.saveViewPrefs({ taskTag: 'gym' });
+    openList();
+    add('Run #gym');
+    expect(shown()).toEqual(expect.arrayContaining(['Return the library books', 'Water the plants', 'Run']));
+    expect(pressed('Filter by tag')).not.toContain('#gym');
+    expect(localStorageService.getViewPrefs().taskTag).toBe('');
+  });
+});
+
 describe('a task added that the filter already shows', () => {
   it('leaves the view and the tag as they were', () => {
     localStorageService.saveViewPrefs({ taskView: 'today', taskTag: 'home' });
