@@ -90,14 +90,17 @@ const AccordionContent = React.forwardRef(({ className, children, value, ...prop
       id={itemId ? `${itemId}-panel` : undefined}
       // Closed, the panel only shrinks to nothing; inert keeps screen readers and Tab out of it as well.
       inert={!isOpen}
+      // Rows of 0fr and 1fr open to the answer's own height, so a long answer at a large text size is never cut off.
       className={cn(
-        "overflow-hidden text-sm text-muted-foreground transition-all duration-200",
-        isOpen ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
+        "grid overflow-hidden text-sm text-muted-foreground transition-all duration-200",
+        isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
       )}
       {...props}
     >
-      <div className={cn("px-4 pb-4 pt-0", className)}>
-        {children}
+      <div className="min-h-0 overflow-hidden">
+        <div className={cn("px-4 pb-4 pt-0", className)}>
+          {children}
+        </div>
       </div>
     </div>
   )
