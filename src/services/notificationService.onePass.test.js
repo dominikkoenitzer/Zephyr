@@ -37,10 +37,11 @@ describe('notificationService: one check, one write', () => {
       notificationService.checkTaskDueDates();
       expect(writes).toBe(1);
     }
-    // Still one reminder for each task and day, and a chime for each.
+    // One reminder kept for each task, today's, and still a chime for each task and day.
     const stored = notificationService.readStored();
-    expect(stored).toHaveLength(300);
-    expect(new Set(stored.map((n) => n.dedupeKey)).size).toBe(300);
+    expect(stored).toHaveLength(100);
+    expect(new Set(stored.map((n) => n.dedupeKey)).size).toBe(100);
+    expect(stored.every((n) => n.dedupeKey.endsWith(':overdue:2026-01-03'))).toBe(true);
     expect(notificationService.playNotificationSound).toHaveBeenCalledTimes(300);
   });
 
