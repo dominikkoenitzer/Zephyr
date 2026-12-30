@@ -135,9 +135,9 @@ export function parseQuickTask(input) {
   });
 
   // 2) Priority: !high / !h / !1 (etc.) as a standalone token. p1 / p2 / p3 only
-  // at the end, before at most a time: "read p1 of the contract" is about page 1.
+  // at the end, before at most a time and a closing mark: "read p1 of the contract" is about page 1.
   const takePriority = () => {
-    takeOut(new RegExp(`(^|\\s)(![a-z0-9]+|p[123](?=(?:\\s+(?:![a-z0-9]+|p[123]))*(?:\\s+${TIME})?\\s*$))(?=\\s|$)`, 'gi'), (m) => {
+    takeOut(new RegExp(`(^|\\s)(![a-z0-9]+(?=\\s|$)|p[123](?=(?:\\s+(?:![a-z0-9]+|p[123]))*(?:\\s+${TIME})?[.!?]*\\s*$))`, 'gi'), (m) => {
       const mapped = PRIORITY_MAP[m[2].toLowerCase()];
       if (mapped) result.priority = mapped;
       return Boolean(mapped);
