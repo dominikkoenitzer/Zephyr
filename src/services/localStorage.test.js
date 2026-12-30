@@ -276,3 +276,23 @@ describe('localStorageService edges', () => {
     expect(localStorageService.formatBytes(0)).toBe('0 Bytes');
   });
 });
+
+describe('localStorageService: two old tasks with one id', () => {
+  const OLD_ID = '1700000000000';
+  beforeEach(() => localStorage.clear());
+
+  it('updates the twin with the same title when the copy no longer matches either exactly', () => {
+    localStorageService.saveTasks([
+      { id: OLD_ID, title: 'Water the plants', description: 'Kitchen first', priority: 'medium' },
+      { id: OLD_ID, title: 'Book the dentist', description: '', priority: 'high' },
+    ]);
+    // The copy was read before another tab raised the priority.
+    const copy = { id: OLD_ID, title: 'Book the dentist', description: '', priority: 'medium' };
+    localStorageService.updateTask(OLD_ID, { description: 'Before noon' }, copy);
+
+    expect(localStorageService.getTasks().map(({ title, description, priority }) => ({ title, description, priority }))).toEqual([
+      { title: 'Water the plants', description: 'Kitchen first', priority: 'medium' },
+      { title: 'Book the dentist', description: 'Before noon', priority: 'high' },
+    ]);
+  });
+});

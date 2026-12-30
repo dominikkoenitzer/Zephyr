@@ -112,4 +112,23 @@ describe('the task editor when the task changed in another tab', () => {
     expect(document.getElementById('edit-task-title')).toBeNull();
     expect(localStorageService.getClearedTasks()).toEqual([]);
   });
+
+  it('saves into the twin that was opened when two old tasks share an id and the opened one changed elsewhere', () => {
+    const OLD_ID = '1700000000000';
+    localStorageService.saveTasks([task(OLD_ID, 'Water the plants', { description: 'Kitchen first' }), task(OLD_ID, 'Book the dentist')]);
+    openList();
+    act(() => button('Edit "Book the dentist"').click());
+
+    act(() => {
+      const twin = localStorageService.getTasks()[1];
+      localStorageService.updateTask(OLD_ID, { priority: 'high' }, twin);
+    });
+    type(document.getElementById('edit-task-title'), 'Book the dentist for May');
+    save();
+
+    expect(stored()).toEqual([
+      pick(task(OLD_ID, 'Water the plants', { description: 'Kitchen first' })),
+      { ...pick(task(OLD_ID, 'Book the dentist for May')), priority: 'high' },
+    ]);
+  });
 });
