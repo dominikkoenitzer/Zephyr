@@ -371,10 +371,11 @@ const CalendarPicker = React.forwardRef(({ className, value, onChange, ...props 
               </div>
 
               <div className="mt-2 grid grid-cols-7 gap-1.5" onKeyDown={handleGridKeyDown}>
-                {days.map(({ date, inCurrentMonth }) => (
+                {days.map(({ date, inCurrentMonth }, place) => (
                   <button
                     type="button"
-                    key={date.toISOString()}
+                    // By place: where a zone skipped a day, two cells hold the same instant.
+                    key={place}
                     data-date={formatDateForChange(date)}
                     data-start-focus={(selectedDate ? isSelected(date) : isToday(date)) || undefined}
                     onClick={() => handleDateSelect(date)}
