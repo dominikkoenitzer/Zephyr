@@ -300,3 +300,29 @@ describe('parseQuickTask: tags in scripts with vowel signs', () => {
     expect(parseQuickTask('Book table #cafe\u0301')).toMatchObject({ title: 'Book table', tags: ['cafe\u0301'] });
   });
 });
+
+describe('parseQuickTask: an amount after a month name', () => {
+  // Friday 21 August 2026, mid-morning.
+  const on = (text) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 7, 21, 10, 0));
+    try {
+      return parseQuickTask(text);
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('never reads the amount as the day', () => {
+    expect(on('march 3 km')).toMatchObject({ title: 'march 3 km', dueDate: null });
+    expect(on('pack 31 nov 2 kg')).toMatchObject({ title: 'pack 31 nov 2 kg', dueDate: null });
+    expect(on('Run aug 10 km #sport')).toMatchObject({ title: 'Run aug 10 km', dueDate: null, tags: ['sport'] });
+  });
+
+  it('still reads a month name with its day', () => {
+    expect(on('Run 10 km aug 30')).toMatchObject({ title: 'Run 10 km', dueDate: '2026-08-30' });
+    expect(on('Dentist march 3')).toMatchObject({ title: 'Dentist', dueDate: '2027-03-03' });
+    expect(on('Buy 5 oct 2 kg apples')).toMatchObject({ title: 'Buy 2 kg apples', dueDate: '2026-10-05' });
+    expect(on('Book flight dec 20 x 2')).toMatchObject({ title: 'Book flight x 2', dueDate: '2026-12-20' });
+  });
+});

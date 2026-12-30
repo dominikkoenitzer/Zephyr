@@ -143,9 +143,10 @@ export function parseQuickTask(input) {
         return nextSuchDay(month, day);
       },
     },
-    // Month name + day: "aug 5", "august 5th", "dec 5 2027", "october 5, 2027"
+    // Month name + day: "aug 5", "august 5th", "dec 5 2027", "october 5, 2027".
+    // A number with a unit after it is an amount: "march 3 km"; "dec 20 x 2" is still a date.
     {
-      re: new RegExp(`(^|\\s)(${MONTH_WORD})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${YEAR}(?=\\s|$)`, 'i'),
+      re: new RegExp(`(^|\\s)(${MONTH_WORD})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\s+(?!x\\s)${UNIT}(?=\\s|$))${YEAR}(?=\\s|$)`, 'i'),
       run: (m) => monthDay(m[2], m[3], m[4]),
     },
     // Day + month name: "5 oct", "5th october", "5 oct 2027", the way most of the world writes it
