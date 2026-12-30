@@ -870,7 +870,7 @@ const TaskList = () => {
                   <Button variant="outline" onClick={() => setEditingTask(null)}>
                     Cancel
                   </Button>
-                  <Button onClick={saveEdit}>Save</Button>
+                  <Button onClick={saveEdit} disabled={!editingTask.title?.trim()}>Save</Button>
                 </div>
               </div>
             </div>
