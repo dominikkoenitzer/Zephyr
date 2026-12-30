@@ -220,6 +220,23 @@ describe('parseQuickTask: short words that look like dates', () => {
     expect(parseQuickTask('get wed in june')).toMatchObject({ title: 'get wed in june', dueDate: null });
   });
 
+  it('leaves a short weekday that is also a word alone at the end, unless a date word leads it', () => {
+    // Wednesday 30 December 2026.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 30, 10, 0));
+    try {
+      expect(parseQuickTask('We wed')).toMatchObject({ title: 'We wed', dueDate: null });
+      expect(parseQuickTask('Sit in the sun')).toMatchObject({ title: 'Sit in the sun', dueDate: null });
+      expect(parseQuickTask('The kids sat')).toMatchObject({ title: 'The kids sat', dueDate: null });
+      expect(parseQuickTask('Sit in the sun on sat')).toMatchObject({ title: 'Sit in the sun', dueDate: '2027-01-02' });
+      expect(parseQuickTask('Picnic this sun')).toMatchObject({ title: 'Picnic', dueDate: '2027-01-03' });
+      expect(parseQuickTask('Review thu')).toMatchObject({ title: 'Review', dueDate: '2026-12-31' });
+      expect(parseQuickTask('Party sat 3pm')).toMatchObject({ title: 'Party sat 3pm', dueDate: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('still reads a short weekday after a date word or at the end', () => {
     const fri = parseQuickTask('Review friday').dueDate;
     expect(parseQuickTask('Review on fri')).toMatchObject({ title: 'Review', dueDate: fri });

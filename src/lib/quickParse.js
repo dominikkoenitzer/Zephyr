@@ -184,10 +184,11 @@ export function parseQuickTask(input) {
       run: (m) => nextWeekday(WEEKDAYS.indexOf(m[2].toLowerCase())),
     },
     // Short weekday: "fri" only after a date word ("on fri", "this fri") or at
-    // the end, before at most a time. "buy sun cream" is about sun cream.
+    // the end, before at most a time. "buy sun cream" is about sun cream, and
+    // "sun", "wed" and "sat" are words, so at the end they need a date word too.
     {
       re: new RegExp(
-        `${LEAD}(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))${END}`,
+        `${LEAD}(?:(?:on|by|due|until|this)\\s+(${SHORT_DAY})|(?!(?:sun|wed|sat)(?![a-z]))(${SHORT_DAY})(?=(?:\\s+${TIME})?\\s*$))${END}`,
         'i'
       ),
       run: (m) => nextWeekday(WEEKDAY_ALIASES[(m[2] || m[3]).toLowerCase()]),
@@ -256,7 +257,9 @@ export function parseQuickTask(input) {
   // 4) A time of day with no date: today while it is still ahead, otherwise
   // tomorrow. It stays in the title, since the task has nowhere else to keep
   // it. A bare "at 9" says neither am nor pm, so it picks no day.
-  if (!result.dueDate && !passedOver) {
+  // "sun", "wed" or "sat" left at the end may still mean that day, so the time after it picks none.
+  const maybeDay = new RegExp(`(?:^|\\s)(?:sun|wed|sat)\\s+${TIME}\\s*$`, 'i');
+  if (!result.dueDate && !passedOver && !maybeDay.test(text)) {
     const minutes = timeOfDay(text);
     if (minutes !== null) {
       const now = new Date();
