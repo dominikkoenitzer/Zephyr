@@ -370,7 +370,9 @@ function Progress({ done, open, overdue }) {
 function TimerCard({ timer, defaultMinutes }) {
   const running = Boolean(timer?.running);
   const paused = Boolean(timer?.paused);
-  const seconds = timer?.timeLeft || defaultMinutes * 60;
+  const live = running || paused;
+  // At rest the card is the way into a focus session, as in the sidebar: Start turns a waiting break into focus.
+  const seconds = (live && timer.timeLeft) || defaultMinutes * 60;
   const progress = timer?.progress || 0;
   const state = running ? (timer.isBreak ? 'On a break' : 'Running') : paused ? 'Paused' : 'Ready';
 
@@ -384,7 +386,7 @@ function TimerCard({ timer, defaultMinutes }) {
           </span>
         </div>
         <div className="mt-auto pt-4">
-          <SunDial progress={progress} isBreak={Boolean(timer?.isBreak)} running={running}>
+          <SunDial progress={progress} isBreak={live && Boolean(timer.isBreak)} running={running}>
             <p className="text-[2.25rem] font-semibold leading-none tracking-[-0.03em] tabular-nums">{formatTime(seconds)}</p>
           </SunDial>
         </div>
