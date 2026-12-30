@@ -4,7 +4,7 @@
 // moved out of the component.
 
 import { toast } from 'sonner';
-import { localStorageService } from '../services/localStorage';
+import { indexOfTask, localStorageService } from '../services/localStorage';
 
 /** Says that a write did not go through, wherever something was not saved. */
 export function warnStorageFull() {
@@ -57,10 +57,10 @@ const keepToastUnless = (saved, event) => {
   if (!saved) event?.preventDefault();
 };
 
-/** Delete one task, with an Undo that restores its original position. */
-export function deleteTaskWithUndo(taskId) {
+/** Delete one task, with an Undo that restores its original position. `original` picks it among tasks that share its id. */
+export function deleteTaskWithUndo(taskId, original) {
   const tasks = localStorageService.getTasks();
-  const index = tasks.findIndex((t) => t.id === taskId);
+  const index = indexOfTask(tasks, taskId, original);
   if (index === -1) return null;
   const order = tasks.map((t) => t.id);
   const [removed] = tasks.splice(index, 1);

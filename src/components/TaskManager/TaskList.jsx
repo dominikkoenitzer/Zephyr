@@ -71,6 +71,8 @@ const TaskList = () => {
   const [newTask, setNewTask] = useState('');
   const [showCompleted, setShowCompleted] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
+  // The task as it was when the editor opened, which tells it apart from a task with the same id.
+  const [editOriginal, setEditOriginal] = useState(null);
   const newTaskInputRef = useRef(null);
   const listRef = useRef(null);
   // Set by the editor's Delete: the row that takes focus once the editor has
@@ -126,7 +128,10 @@ const TaskList = () => {
     setHandledParams(paramKey);
     if (taskParam) {
       const target = tasks.find((t) => t.id === taskParam);
-      if (target) setEditingTask(target);
+      if (target) {
+        setEditingTask(target);
+        setEditOriginal(target);
+      }
     }
     if (viewParam) {
       setView(viewParam);
@@ -168,11 +173,15 @@ const TaskList = () => {
   // A task deleted in another tab was not saved because it is gone, not because the store is full.
   const stillStored = (taskId) => localStorageService.getTasks().some((t) => t.id === taskId);
 
-  const toggleTask = (taskId) => {
-    const task = tasks.find((t) => t.id === taskId);
-    if (task && !localStorageService.updateTask(taskId, { completed: !task.completed }) && stillStored(taskId)) {
+  const toggleTask = (task) => {
+    if (!localStorageService.updateTask(task.id, { completed: !task.completed }, task) && stillStored(task.id)) {
       warnStorageFull();
     }
+  };
+
+  const openEditor = (task) => {
+    setEditingTask(task);
+    setEditOriginal(task);
   };
 
   const saveEdit = () => {
@@ -187,7 +196,7 @@ const TaskList = () => {
             : editingTask.dueDate)
         : null,
     };
-    const saved = localStorageService.updateTask(editingTask.id, updates);
+    const saved = localStorageService.updateTask(editingTask.id, updates, editOriginal);
     if (saved) {
       // A row drawn in another group, or no longer shown, takes the editor's opener with it.
       const before = tasks.find((t) => t.id === saved.id);
@@ -332,7 +341,7 @@ const TaskList = () => {
     return (
       <m.li key={task.id} {...rowMotion} className="group/row">
         <div
-          onClick={() => setEditingTask(task)}
+          onClick={() => openEditor(task)}
           className="flex cursor-pointer items-start gap-3.5 rounded-2xl px-3 py-3 transition-colors hover:bg-accent/60"
         >
           <button
@@ -340,7 +349,7 @@ const TaskList = () => {
             aria-label={`Mark "${task.title}" complete`}
             data-task-check={task.id}
             ref={(el) => { if (el) checkRefs.current.set(task.id, el); }}
-            onClick={(e) => { e.stopPropagation(); moveFocusFrom(task.id, e.currentTarget); toggleTask(task.id); }}
+            onClick={(e) => { e.stopPropagation(); moveFocusFrom(task.id, e.currentTarget); toggleTask(task); }}
             className="group/check flex h-6 w-6 shrink-0 items-center justify-center rounded-[9px] bg-accent text-primary-foreground shadow-[inset_0_0_0_1.5px_hsl(var(--foreground)/0.12)] transition-[background-color,box-shadow,transform] active:scale-90 hover:bg-primary hover:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
           >
             <Check className="h-3 w-3 opacity-0 transition-opacity group-hover/check:opacity-100" strokeWidth={3.5} />
@@ -353,7 +362,7 @@ const TaskList = () => {
             <p className="text-[15.5px] font-medium leading-6 text-foreground wrap-anywhere">
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); setEditingTask(task); }}
+                onClick={(e) => { e.stopPropagation(); openEditor(task); }}
                 className="rounded-md text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {task.title}
@@ -406,7 +415,7 @@ const TaskList = () => {
               <button
                 type="button"
                 aria-label={`Edit "${task.title}"`}
-                onClick={(e) => { e.stopPropagation(); setEditingTask(task); }}
+                onClick={(e) => { e.stopPropagation(); openEditor(task); }}
                 className={cn(roundAction, 'hover:text-foreground')}
               >
                 <Edit2 className="h-4 w-4" />
@@ -417,7 +426,7 @@ const TaskList = () => {
                 onClick={(e) => {
                   e.stopPropagation();
                   moveFocusFrom(task.id, e.currentTarget);
-                  deleteTaskWithUndo(task.id);
+                  deleteTaskWithUndo(task.id, task);
                 }}
                 className={cn(roundAction, 'hover:text-destructive-strong')}
               >
@@ -694,7 +703,7 @@ const TaskList = () => {
                               type="button"
                               aria-label={`Mark "${task.title}" not complete`}
                               data-completed-check={task.id}
-                              onClick={(e) => { moveFocusFromCompleted(task.id, e.currentTarget); toggleTask(task.id); }}
+                              onClick={(e) => { moveFocusFromCompleted(task.id, e.currentTarget); toggleTask(task); }}
                               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[9px] bg-primary text-primary-foreground transition-opacity hover:opacity-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                             >
                               <Check className="h-3 w-3" strokeWidth={3.5} />
@@ -705,7 +714,7 @@ const TaskList = () => {
                             <button
                               type="button"
                               aria-label={`Delete "${task.title}"`}
-                              onClick={(e) => { moveFocusFromCompleted(task.id, e.currentTarget); deleteTaskWithUndo(task.id); }}
+                              onClick={(e) => { moveFocusFromCompleted(task.id, e.currentTarget); deleteTaskWithUndo(task.id, task); }}
                               className="rounded-full p-1.5 text-muted-foreground transition-opacity hover:text-destructive-strong focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -820,7 +829,7 @@ const TaskList = () => {
                     className="text-muted-foreground hover:text-destructive-strong"
                     onClick={() => {
                       focusAfterEditRef.current = { next: rowAfter(editingTask.id) };
-                      deleteTaskWithUndo(editingTask.id);
+                      deleteTaskWithUndo(editingTask.id, editOriginal);
                       setEditingTask(null);
                     }}
                   >
