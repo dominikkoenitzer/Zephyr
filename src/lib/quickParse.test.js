@@ -447,6 +447,14 @@ describe('parseQuickTask: a number that counts the word after it', () => {
     expect(on('Call May 2nd people')).toMatchObject({ title: 'Call people', dueDate: '2027-05-02' });
     expect(on('Buy 1/2 price shoes friday')).toMatchObject({ title: 'Buy 1/2 price shoes', dueDate: '2027-01-01' });
   });
+
+  it('never lets a later word or a time give another day to a date it kept in the title', () => {
+    expect(on('Dinner Jan 8 Friday')).toMatchObject({ title: 'Dinner Friday', dueDate: '2027-01-08' });
+    expect(on('Flight 1/8 tomorrow')).toMatchObject({ title: 'Flight tomorrow', dueDate: '2027-01-08' });
+    expect(on('Party aug 5 next week')).toMatchObject({ title: 'Party next week', dueDate: '2027-08-05' });
+    expect(on('12/25 email Sam at 3pm')).toMatchObject({ title: '12/25 email Sam at 3pm', dueDate: null });
+    expect(on('Buy 1/2 sun cream')).toMatchObject({ title: 'Buy 1/2 sun cream', dueDate: null });
+  });
 });
 
 describe('parseQuickTask: a date word inside a longer phrase', () => {

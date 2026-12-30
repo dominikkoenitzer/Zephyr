@@ -19,8 +19,8 @@ const YEAR = '(?:,?\\s+(\\d{4}))?';
 const SHORT_DAY = `(?:${Object.keys(WEEKDAY_ALIASES).join('|')})`;
 // A clock time as timeOfDay reads it: "3pm", "at 3:30 pm", "15:30".
 const TIME = '(?:at\\s+)?(?:\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)|\\d{1,2}:[0-5]\\d)';
-// Words that may follow a date and start a new part of the sentence: "12/25 in Rome".
-const JOIN = '(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|till|about|around|via|when|while|if|but|so)';
+// Words that may follow a date and start a new part of the sentence: "12/25 in Rome", "jan 8 friday".
+const JOIN = `(?:in|at|on|of|for|to|with|and|or|then|from|by|before|after|until|till|about|around|via|when|while|if|but|so|next|${WEEKDAYS.join('|')}|today|tonight|tomorrow|tmrw|tmr)`;
 // A number with any other word after it counts that word: "1/2 kg", "1/2 price shoes", "may 2 people".
 const countsWord = (free = JOIN) => `\\s+(?!(?:${free})(?![a-z]))[a-z\\u00c0-\\uffff]`;
 // A word that can start a date, and the words that join two of them into a span or a choice.
@@ -298,7 +298,9 @@ export function parseQuickTask(input) {
   // it. A bare "at 9" says neither am nor pm, so it picks no day.
   // "sun", "wed" or "sat" left at the end may still mean that day, so the time after it picks none.
   const maybeDay = new RegExp(`(?:^|\\s)(?:sun|wed|sat)\\s+${TIME}\\s*$`, 'i');
-  if (!result.dueDate && !passedOver && !maybeDay.test(text)) {
+  // Nor does it after a month and day or an M/D left in the title: "12/25 email Sam at 3pm".
+  const maybeDate = new RegExp(`(?:^|\\s)(?:\\d{1,2}\\/\\d{1,2}|${MONTH_WORD}\\.?\\s+\\d{1,2})(?![\\d/:])`, 'i');
+  if (!result.dueDate && !passedOver && !maybeDay.test(text) && !maybeDate.test(text)) {
     const minutes = timeOfDay(text);
     if (minutes !== null) {
       const now = new Date();
