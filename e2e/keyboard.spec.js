@@ -52,6 +52,8 @@ test.describe('the g chord', () => {
   test('G then / typed as Shift+7 on a Swiss German keyboard opens Help', async ({ page }) => {
     await seed(page);
     await page.goto('/tasks');
+    // These keys go past page.keyboard, which waits for the shortcuts by itself.
+    await page.locator('html[data-shortcuts="ready"]').waitFor({ state: 'attached' });
     const cdp = await page.context().newCDPSession(page);
     const key = (type, init) => cdp.send('Input.dispatchKeyEvent', { type, ...init });
     await key('keyDown', { key: 'g', code: 'KeyG', windowsVirtualKeyCode: 71, text: 'g' });
