@@ -611,11 +611,11 @@ describe('mergeTaskRecords', () => {
 
   it('takes one copy of an id the file holds twice, the newer one', () => {
     const theirs = {
-      tasks: [T('a', { title: 'older' }), T('a', { title: 'newer', updatedAt: '2026-10-09T08:00:00.000Z' })],
+      tasks: [T('a', { note: 'older' }), T('a', { note: 'newer', updatedAt: '2026-10-09T08:00:00.000Z' })],
       cleared: [],
     };
     const merged = mergeTaskRecords(none, theirs);
-    expect(merged.tasks.map((t) => t.title)).toEqual(['newer']);
+    expect(merged.tasks.map((t) => t.note)).toEqual(['newer']);
     expect(merged.added).toBe(1);
   });
 

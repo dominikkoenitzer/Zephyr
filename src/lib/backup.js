@@ -267,13 +267,19 @@ export function mergeTaskRecords(local, incoming) {
     seen.add(task?.id);
   });
 
+  // In the file, tasks that share an id are told apart by their title.
+  const inFile = new Map();
+  incoming.tasks.forEach((task) => inFile.set(task.id, (inFile.get(task.id) ?? 0) + 1));
+  const twins = new Set([...inFile.keys()].filter((id) => inFile.get(id) > 1));
+  const clearedAt = new Map([...local.cleared, ...incoming.cleared].map((entry) => [entry.id, time(entry.clearedAt)]));
+
   const tasks = [];
   const placed = new Set();
   let added = 0;
   let updated = 0;
   let removed = 0;
   local.tasks.forEach((task) => {
-    if (typeof task?.id !== 'string' || shared.has(task.id)) {
+    if (typeof task?.id !== 'string' || shared.has(task.id) || twins.has(task.id)) {
       tasks.push(task);
       placed.add(task?.id);
       return;
@@ -285,6 +291,18 @@ export function mergeTaskRecords(local, incoming) {
     else if (winner.item !== task) updated += 1;
   });
   incoming.tasks.forEach((task) => {
+    if (twins.has(task.id)) {
+      const at = tasks.findIndex((t) => t?.id === task.id && t.title === task.title);
+      if (at < 0) {
+        if (!placed.has(task.id) && clearedAt.get(task.id) >= taskStamp(task)) return;
+        tasks.push(task);
+        added += 1;
+      } else if (!shared.has(task.id) && taskStamp(task) > taskStamp(tasks[at])) {
+        if (local.tasks.includes(tasks[at])) updated += 1;
+        tasks[at] = task;
+      }
+      return;
+    }
     if (placed.has(task.id)) return;
     const winner = best.get(task.id);
     if (winner.item !== task) return;
