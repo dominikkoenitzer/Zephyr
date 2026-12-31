@@ -215,6 +215,7 @@ class LocalStorageService {
       emitChange(STORAGE_KEYS.TIMER_STATE);
       return true;
     } catch (error) {
+      this.writeRefused = error?.name === 'SecurityError';
       console.error('Failed to save timer state:', error);
       return false;
     }

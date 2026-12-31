@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { Clock, Target, Timer as TimerIcon } from 'lucide-react';
 import { localStorageService, STORAGE_KEYS } from '../../services/localStorage';
 import { notificationService } from '../../services/notificationService';
@@ -282,6 +283,7 @@ export function usePomodoro() {
     handleComplete(expiredAt);
   }, [expiredAt, handleComplete]);
 
+  const toldUnsavedRef = useRef(false);
   // The phase under way is saved at the length it started with, so a preset
   // edit cannot change it for the shell either (finishExpiredPhase keeps the
   // saved lengths); the other phases carry the preset as it is now.
@@ -289,7 +291,7 @@ export function usePomodoro() {
     // Another page acted since: its timer is shown, not written over.
     if (followNewerRef.current()) return;
     const longNow = isBreak && longBreak;
-    localStorageService.saveTimerState({
+    const kept = localStorageService.saveTimerState({
       timeLeft,
       isRunning,
       isBreak,
@@ -302,6 +304,12 @@ export function usePomodoro() {
       focusTask: sessionTask,
       actedAt,
     });
+    // Said once, not every second. A browser that blocks site data was named when the app opened.
+    if (!kept && isRunning && !isBreak && !toldUnsavedRef.current && !localStorageService.writeRefused) {
+      toldUnsavedRef.current = true;
+      toast.error('Timer not saved', { id: 'timer-not-saved', description: 'Storage is full. Keep this page open, or delete something.', duration: 8000 });
+    }
+    if (kept) toldUnsavedRef.current = false;
   }, [timeLeft, isRunning, isBreak, longBreak, sessionsCompleted, workTime, breakTime, longBreakTime, phaseTotal, sessionTask, actedAt]);
 
   // Inbound intent (task -> focus, resume, auto-start). Answered during render
