@@ -3,6 +3,7 @@
 // small envelope so a foreign JSON file can be rejected before it overwrites
 // anything.
 
+import { keepQuickDraft } from './quickDraft';
 import { DEFAULT_PRESETS } from '../components/FocusTimer/presets';
 import { PRESETS_KEY, readPresets } from '../services/focusTimer';
 import {
@@ -501,6 +502,7 @@ export function wipeAllData() {
     if (isBackupKey(key) || DEVICE_KEYS.includes(key) || LEGACY_KEYS.includes(key)) doomed.push(key);
   }
   doomed.forEach((key) => localStorage.removeItem(key));
+  keepQuickDraft('');
   return doomed.length;
 }
 

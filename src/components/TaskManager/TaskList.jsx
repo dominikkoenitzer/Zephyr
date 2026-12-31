@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { m, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import {
@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { localStorageService } from '../../services/localStorage';
 import { actedSinceNavigation } from '../../lib/arrival';
 import { parseQuickTask } from '../../lib/quickParse';
+import { keepQuickDraft, readQuickDraft } from '../../lib/quickDraft';
 import { clearCompletedWithUndo, deleteTaskWithUndo, warnStorageFull } from '../../lib/taskActions';
 import {
   TASK_GROUPS, TASK_VIEWS, TASK_VIEW_IDS, bucketOf, collectTags, countsByView, dueDayKey, filterActive, groupTasks, tagInUse, todayKey,
@@ -75,13 +76,27 @@ const editFields = (task) => ({
 });
 
 const UNSAVED_TOAST = 'edit-not-saved';
+// Outlives the page, as the notice does when the page is left.
+let reopenOffered = false;
+
+const isEdited = (draft, original) => {
+  if (!draft || !original) return false;
+  const opened = editFields(original);
+  return Object.entries(editFields(draft)).some(([key, value]) => value !== opened[key]);
+};
+
+const offerReopen = (original, onClick) => {
+  reopenOffered = true;
+  toast('Edit not saved', { id: UNSAVED_TOAST, description: original.title, action: { label: 'Reopen', onClick } });
+};
 
 const TaskList = () => {
   const navigate = useNavigate();
   // Every write below goes through localStorageService, which broadcasts the
   // change, so the list re-reads itself, here and in any other open tab.
   const [tasks] = useTasks();
-  const [newTask, setNewTask] = useState('');
+  const [newTask, setNewTask] = useState(readQuickDraft);
+  useEffect(() => keepQuickDraft(newTask), [newTask]);
   const [showCompleted, setShowCompleted] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
   // The task as it was when the editor opened, which tells it apart from a task with the same id.
@@ -91,7 +106,6 @@ const TaskList = () => {
   // Set by the editor's Delete: the row that takes focus once the editor has
   // closed, since the row that opened it is gone.
   const focusAfterEditRef = useRef(null);
-  const reopenOfferedRef = useRef(false);
   const editOpenerRef = useRef(null);
   // Each row's live checkbox; a row that moves group leaves an exiting copy behind.
   const checkRefs = useRef(new Map());
@@ -142,9 +156,16 @@ const TaskList = () => {
   const taskParam = searchParams.get('task');
   const viewParam = TASK_VIEW_IDS.includes(searchParams.get('view')) ? searchParams.get('view') : null;
   const [handledParams, setHandledParams] = useState(null);
-  const paramKey = `${newParam || ''}|${taskParam || ''}|${viewParam || ''}`;
+  // An edit put back from the notice on another page.
+  const location = useLocation();
+  const reopen = location.state?.reopen;
+  const paramKey = `${newParam || ''}|${taskParam || ''}|${viewParam || ''}|${reopen ? location.key : ''}`;
   if (paramKey !== handledParams) {
     setHandledParams(paramKey);
+    if (reopen) {
+      setEditingTask(reopen.draft);
+      setEditOriginal(reopen.original);
+    }
     if (taskParam) {
       const target = tasks.find((t) => t.id === taskParam);
       if (target) {
@@ -159,11 +180,12 @@ const TaskList = () => {
   }
 
   useEffect(() => {
-    if (!newParam && !taskParam && !viewParam) return;
+    if (!newParam && !taskParam && !viewParam && !reopen) return;
+    if (reopen) focusAfterEditRef.current = { next: reopen.original };
     if (newParam) newTaskInputRef.current?.focus();
     if (viewParam) localStorageService.saveViewPrefs({ taskView: viewParam, taskTag: '' });
     setSearchParams({}, { replace: true, preventScrollReset: true });
-  }, [newParam, taskParam, viewParam, setSearchParams]);
+  }, [newParam, taskParam, viewParam, reopen, setSearchParams]);
 
   const addTask = (e) => {
     e.preventDefault();
@@ -209,20 +231,11 @@ const TaskList = () => {
 
   // Escape, the X and a click outside can close the editor by accident, so what was typed can be put back.
   const closeEditor = () => {
-    const opened = editFields(editOriginal);
-    if (Object.entries(editFields(editingTask)).some(([key, value]) => value !== opened[key])) {
-      reopenOfferedRef.current = true;
-      toast('Edit not saved', {
-        id: UNSAVED_TOAST,
-        description: editOriginal.title,
-        action: {
-          label: 'Reopen',
-          onClick: () => {
-            focusAfterEditRef.current = { next: editOriginal };
-            setEditingTask(editingTask);
-            setEditOriginal(editOriginal);
-          },
-        },
+    if (isEdited(editingTask, editOriginal)) {
+      offerReopen(editOriginal, () => {
+        focusAfterEditRef.current = { next: editOriginal };
+        setEditingTask(editingTask);
+        setEditOriginal(editOriginal);
       });
     }
     setEditingTask(null);
@@ -233,10 +246,27 @@ const TaskList = () => {
   useEffect(() => {
     if (editorOpen) return undefined;
     return () => {
-      if (reopenOfferedRef.current) toast.dismiss(UNSAVED_TOAST);
-      reopenOfferedRef.current = false;
+      if (reopenOffered) toast.dismiss(UNSAVED_TOAST);
+      reopenOffered = false;
     };
   }, [editorOpen]);
+
+  // Back leaves the page with the editor open, so the offer goes along; a reload or a closed tab asks first.
+  const edited = isEdited(editingTask, editOriginal);
+  const leaveRef = useRef(null);
+  useEffect(() => {
+    leaveRef.current = edited ? { draft: editingTask, original: editOriginal } : null;
+  }, [edited, editingTask, editOriginal]);
+  useEffect(() => () => {
+    const left = leaveRef.current;
+    if (left) offerReopen(left.original, () => navigate('/tasks', { state: { reopen: left } }));
+  }, [navigate]);
+  useEffect(() => {
+    if (!edited) return undefined;
+    const ask = (event) => event.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [edited]);
 
   const saveEdit = () => {
     if (!editingTask?.title?.trim()) return;
@@ -925,12 +955,13 @@ const TaskList = () => {
                     variant="ghost"
                     size="sm"
                     className="text-muted-foreground hover:text-foreground"
-                    onClick={() =>
+                    onClick={() => {
+                      leaveRef.current = null;
                       navigate('/focus?start=1', {
                         // The saved title, as the row's Focus button uses: the draft is not saved by leaving.
                         state: { task: { id: editingTask.id, title: tasks.find((t) => t.id === editingTask.id)?.title ?? editingTask.title } },
-                      })
-                    }
+                      });
+                    }}
                   >
                     <TimerIcon className="mr-1.5 h-4 w-4" />
                     Focus
