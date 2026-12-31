@@ -31,6 +31,7 @@ const press = (el, key, init = {}) =>
 const field = () => document.querySelector('input[role="combobox"]');
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView ??= () => {};
   localStorage.clear();
   onNewTask = vi.fn();
   container = document.createElement('div');
