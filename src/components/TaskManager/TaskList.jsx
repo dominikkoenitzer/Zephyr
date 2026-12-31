@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { m, AnimatePresence } from 'motion/react';
+import { toast } from 'sonner';
 import {
   Check, Plus, Trash2, Edit2, ArrowRight,
   Timer as TimerIcon, Sparkles,
@@ -65,6 +66,16 @@ const GROUP_VIEW = {
   undated: 'undated',
 };
 
+/** What the editor can change, in the form it is saved. */
+const editFields = (task) => ({
+  title: task.title?.trim() || '',
+  description: task.description?.trim() || '',
+  priority: task.priority || 'medium',
+  dueDate: task.dueDate ? task.dueDate.split('T')[0] : null,
+});
+
+const UNSAVED_TOAST = 'edit-not-saved';
+
 const TaskList = () => {
   const navigate = useNavigate();
   // Every write below goes through localStorageService, which broadcasts the
@@ -80,6 +91,7 @@ const TaskList = () => {
   // Set by the editor's Delete: the row that takes focus once the editor has
   // closed, since the row that opened it is gone.
   const focusAfterEditRef = useRef(null);
+  const reopenOfferedRef = useRef(false);
   const editOpenerRef = useRef(null);
   // Each row's live checkbox; a row that moves group leaves an exiting copy behind.
   const checkRefs = useRef(new Map());
@@ -195,18 +207,43 @@ const TaskList = () => {
     setEditOriginal(task);
   };
 
+  // Escape, the X and a click outside can close the editor by accident, so what was typed can be put back.
+  const closeEditor = () => {
+    const opened = editFields(editOriginal);
+    if (Object.entries(editFields(editingTask)).some(([key, value]) => value !== opened[key])) {
+      reopenOfferedRef.current = true;
+      toast('Edit not saved', {
+        id: UNSAVED_TOAST,
+        description: editOriginal.title,
+        action: {
+          label: 'Reopen',
+          onClick: () => {
+            focusAfterEditRef.current = { next: editOriginal };
+            setEditingTask(editingTask);
+            setEditOriginal(editOriginal);
+          },
+        },
+      });
+    }
+    setEditingTask(null);
+  };
+
+  // The offer ends once an editor is open again, or with the page.
+  const editorOpen = !!editingTask;
+  useEffect(() => {
+    if (editorOpen) return undefined;
+    return () => {
+      if (reopenOfferedRef.current) toast.dismiss(UNSAVED_TOAST);
+      reopenOfferedRef.current = false;
+    };
+  }, [editorOpen]);
+
   const saveEdit = () => {
     if (!editingTask?.title?.trim()) return;
-    const fields = (task) => ({
-      title: task.title?.trim() || '',
-      description: task.description?.trim() || '',
-      priority: task.priority || 'medium',
-      dueDate: task.dueDate ? task.dueDate.split('T')[0] : null,
-    });
     // Only what was changed here is written, so a change made in another tab meanwhile is kept.
-    const opened = fields(editOriginal || editingTask);
+    const opened = editFields(editOriginal || editingTask);
     const updates = Object.fromEntries(
-      Object.entries(fields(editingTask)).filter(([key, value]) => value !== opened[key])
+      Object.entries(editFields(editingTask)).filter(([key, value]) => value !== opened[key])
     );
     let saved = localStorageService.updateTask(editingTask.id, updates, editOriginal);
     const gone = !saved && !stillStored(editingTask.id);
@@ -788,7 +825,7 @@ const TaskList = () => {
 
       {/* Edit task dialog */}
       {editingTask && (
-        <Dialog open={!!editingTask} onOpenChange={() => setEditingTask(null)}>
+        <Dialog open={!!editingTask} onOpenChange={closeEditor}>
           <DialogContent
             className="max-h-[90vh] w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-md"
             onOpenAutoFocus={() => { editOpenerRef.current = document.activeElement; }}
