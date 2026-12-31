@@ -6,7 +6,7 @@
 import { DEFAULT_PRESETS } from '../components/FocusTimer/presets';
 import { PRESETS_KEY, readPresets } from '../services/focusTimer';
 import {
-  DEVICE_KEYS, EXTRA_BACKUP_KEYS, STORAGE_KEYS, isBackupKey, isSession, localStorageService, readTaskRecord, setAsideDamaged,
+  DEVICE_KEYS, EXTRA_BACKUP_KEYS, STORAGE_KEYS, isBackupKey, isSession, localStorageService, keepDamagedData, readTaskRecord, setAsideDamaged,
 } from '../services/localStorage';
 import { NOTIFICATIONS_KEY, isNotificationList, notificationService } from '../services/notificationService';
 import { EDITABLE_PRESET_FIELDS } from './presets';
@@ -54,6 +54,8 @@ export const backupFileName = (date = new Date()) =>
  * @returns {{ fileName: string, keys: number }}
  */
 export function downloadBackup() {
+  // What does not read goes into the file as its copy.
+  keepDamagedData();
   const data = collectBackupData();
   const backup = {
     app: 'zephyr',
@@ -361,7 +363,7 @@ export function mergeBackup(backup) {
   if (data[STORAGE_KEYS.TASKS] !== undefined) {
     const raw = localStorage.getItem(STORAGE_KEYS.TASKS);
     // A stored list that does not read is kept aside, as every task save does, before the merge writes over it.
-    setAsideDamaged(raw);
+    setAsideDamaged(STORAGE_KEYS.TASKS, raw);
     const merged = mergeTaskRecords(readTaskRecord(raw), readTaskRecord(data[STORAGE_KEYS.TASKS]));
     writes[STORAGE_KEYS.TASKS] = JSON.stringify({ tasks: merged.tasks, cleared: merged.cleared, lastUpdated: Date.now() });
     added += merged.added;
@@ -370,6 +372,7 @@ export function mergeBackup(backup) {
   }
 
   if (data[STORAGE_KEYS.FOCUS_SESSIONS] !== undefined) {
+    setAsideDamaged(STORAGE_KEYS.FOCUS_SESSIONS, localStorage.getItem(STORAGE_KEYS.FOCUS_SESSIONS));
     const local = readJson(localStorage.getItem(STORAGE_KEYS.FOCUS_SESSIONS), []);
     const merged = mergeSessions(Array.isArray(local) ? local : [], readJson(data[STORAGE_KEYS.FOCUS_SESSIONS], []));
     writes[STORAGE_KEYS.FOCUS_SESSIONS] = JSON.stringify(merged.sessions);

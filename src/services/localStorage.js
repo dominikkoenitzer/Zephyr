@@ -147,30 +147,62 @@ export function indexOfTask(tasks, taskId, original) {
   return titled !== -1 ? titled : tasks.findIndex((task) => task.id === taskId);
 }
 
-const DAMAGED_TASKS_KEY = `${STORAGE_KEYS.TASKS}_damaged`;
+const PRESETS_KEY = 'focusTimerPresets';
 
-const readsAsTaskRecord = (raw) => {
+const isList = (value, isEntry) => Array.isArray(value) && value.every((entry) => entry === null || isEntry(entry));
+
+/** What the person made, how each value should read, and where a copy goes when it does not. All copies travel in a backup. */
+const KEPT = {
+  [STORAGE_KEYS.TASKS]: { copy: `${STORAGE_KEYS.TASKS}_damaged`, reads: (value) => Array.isArray(value?.tasks) && value.tasks.every(isRecord) },
+  // A bare null holds nothing to keep.
+  [STORAGE_KEYS.FOCUS_SESSIONS]: { copy: `${STORAGE_KEYS.FOCUS_SESSIONS}_damaged`, reads: (value) => value === null || isList(value, isSession) },
+  [PRESETS_KEY]: { copy: 'zephyr_focus_presets_damaged', reads: (value) => value === null || isList(value, isRecord) },
+};
+
+const readsWell = (key, raw) => {
   try {
-    const tasks = JSON.parse(raw)?.tasks;
-    return Array.isArray(tasks) && tasks.every(isRecord);
+    return KEPT[key].reads(JSON.parse(raw));
   } catch {
     return false;
   }
 };
 
 /**
- * A stored list that does not read is set aside once, not overwritten. On its
- * own: storage too full for the copy must not stop the save itself, or every
- * later save would fail with it.
+ * A stored value that does not read is set aside, not overwritten: each one
+ * once, beside any earlier copy. On its own: storage too full for the copy
+ * must not stop the save itself, or every later save would fail with it.
+ *
+ * @returns {boolean} false when the value is damaged and no copy could be kept.
  */
-export const setAsideDamaged = (raw) => {
-  if (!raw || readsAsTaskRecord(raw) || localStorage.getItem(DAMAGED_TASKS_KEY) !== null) return;
+export const setAsideDamaged = (key, raw) => {
+  if (!raw || readsWell(key, raw)) return true;
+  const { copy } = KEPT[key];
+  let slot = copy;
+  for (let n = 2; localStorage.getItem(slot) !== null; n += 1) {
+    if (localStorage.getItem(slot) === raw) return true;
+    slot = `${copy}_${n}`;
+  }
   try {
-    localStorage.setItem(DAMAGED_TASKS_KEY, raw);
+    localStorage.setItem(slot, raw);
+    return true;
   } catch (error) {
-    console.error('Failed to set the damaged task list aside:', error);
+    console.error(`Failed to set the damaged ${key} aside:`, error);
+    return false;
   }
 };
+
+/** Sets every damaged value aside. Null when all of them read, else whether each has its copy. */
+export function keepDamagedData() {
+  try {
+    const damaged = Object.keys(KEPT)
+      .map((key) => [key, localStorage.getItem(key)])
+      .filter(([key, raw]) => raw && !readsWell(key, raw));
+    return damaged.length ? { kept: damaged.map(([key, raw]) => setAsideDamaged(key, raw)).every(Boolean) } : null;
+  } catch {
+    // A browser that blocks site data has nothing stored to look at.
+    return null;
+  }
+}
 
 class LocalStorageService {
   // Timer state management
@@ -227,6 +259,7 @@ class LocalStorageService {
   /** Writes a value under a key that has no save of its own. False if it was not kept. */
   saveValue(key, value) {
     try {
+      if (Object.hasOwn(KEPT, key)) setAsideDamaged(key, localStorage.getItem(key));
       localStorage.setItem(key, value);
       this.writeRefused = false;
       return true;
@@ -241,7 +274,7 @@ class LocalStorageService {
   saveTasks(tasks) {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.TASKS);
-      setAsideDamaged(raw);
+      setAsideDamaged(STORAGE_KEYS.TASKS, raw);
       const previous = readTaskRecord(raw);
       localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify({
         tasks,
@@ -334,6 +367,7 @@ class LocalStorageService {
   saveFocusSession(session) {
     try {
       const existingSessions = this.getFocusSessions();
+      setAsideDamaged(STORAGE_KEYS.FOCUS_SESSIONS, localStorage.getItem(STORAGE_KEYS.FOCUS_SESSIONS));
       const updatedSessions = [...existingSessions, {
         ...session,
         id: makeId('session'),
@@ -365,6 +399,7 @@ class LocalStorageService {
 
   saveFocusSessions(sessions) {
     try {
+      setAsideDamaged(STORAGE_KEYS.FOCUS_SESSIONS, localStorage.getItem(STORAGE_KEYS.FOCUS_SESSIONS));
       localStorage.setItem(STORAGE_KEYS.FOCUS_SESSIONS, JSON.stringify(sessions));
       this.writeRefused = false;
       emitChange(STORAGE_KEYS.FOCUS_SESSIONS);

@@ -11,7 +11,7 @@ import ShortcutsDialog from '../components/Shortcuts/ShortcutsDialog';
 import { Toaster } from '../components/ui/toast';
 import { themeService } from '../services/themeService';
 import { notificationService } from '../services/notificationService';
-import { localStorageService } from '../services/localStorage';
+import { keepDamagedData, localStorageService } from '../services/localStorage';
 import { requestPersistentStorage } from '../lib/backup';
 import { useAppShortcuts } from '../hooks/useAppShortcuts';
 import { useGoTo } from '../hooks/useGoTo';
@@ -65,6 +65,18 @@ function AppLayout() {
       toast.error('Nothing will be kept', {
         id: 'storage-blocked',
         description: 'This browser is not letting Zephyr save. Allow site data for this site, then reload the page.',
+        duration: 12000,
+      });
+    }
+
+    // An empty list where tasks were is explained, not left to be found.
+    const damaged = keepDamagedData();
+    if (damaged) {
+      toast.error('Some of your data could not be read', {
+        id: 'data-damaged',
+        description: damaged.kept
+          ? 'A copy is kept here and goes into your next backup.'
+          : 'Storage is too full to keep a copy. Delete something, then reload the page.',
         duration: 12000,
       });
     }
