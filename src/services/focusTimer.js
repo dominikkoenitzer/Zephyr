@@ -112,6 +112,8 @@ export const savePresets = (presets) =>
 let unsavedEnd = null;
 // The end of the last break announced while the timer could not be saved.
 let unsavedBreakEnd = null;
+// The end of the last session whose day the streak could not take.
+let unsavedStreakEnd = null;
 
 /** Counts the day the session ended on, which is not always today. */
 const updateStreak = (endedAt) => {
@@ -140,7 +142,11 @@ const updateStreak = (endedAt) => {
 
   // A streak that stays as it is is not written again, so no tab hears a change that is none.
   if (count === existing.count && day.toDateString() === existing.lastDate) return;
-  localStorageService.saveFocusStreak({ count, lastDate: day.toDateString() });
+  if (localStorageService.saveFocusStreak({ count, lastDate: day.toDateString() })) return;
+  // Said once per session, as the shell comes back every second while the timer is not saved either.
+  if (unsavedStreakEnd === endedAt) return;
+  unsavedStreakEnd = endedAt;
+  warnStorageFull();
 };
 
 /**
@@ -229,9 +235,10 @@ export function finishPhase({
   // Two open tabs each see the same session run out, a moment apart. The
   // second finds it already logged and leaves the log and the chime to the
   // first; counting the logged session's day again changes nothing, and
-  // mends a streak the first did not get to write.
+  // mends a streak the first did not get to write. A session acted on after
+  // the logged one is another one, whose end a clock put back made look the same.
   const alreadyLogged = sessions.find(
-    (s) => s.type !== 'break' && Math.abs(new Date(s.date).getTime() - endedAt) < SAME_SESSION_MS
+    (s) => s.type !== 'break' && Math.abs(new Date(s.date).getTime() - endedAt) < SAME_SESSION_MS && !(s.actedAt < actedAt)
   );
   // The timer moves on only after the session is logged, so a tab that ends in between leaves it for the next start to finish.
   if (alreadyLogged) {
@@ -239,7 +246,7 @@ export function finishPhase({
     saveNext();
     return next;
   }
-  sessions.push({ date: endedIso, duration: logged, type: 'work', task: sessionTask });
+  sessions.push({ date: endedIso, duration: logged, type: 'work', task: sessionTask, actedAt });
   if (!localStorageService.saveFocusSessions(sessions)) {
     saveNext();
     // The session is not in the log, so nothing may count it or call it saved. A storage too full for the
@@ -343,6 +350,7 @@ export function finishExpiredPhase(now = Date.now()) {
     autoStartFocus: Boolean(settings.autoStartFocus),
     endedAt,
     sessionLength: state.isBreak ? undefined : (state.workTime ?? chosen.workTime),
+    actedAt: stampOf(state),
   });
   return true;
 }

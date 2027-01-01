@@ -420,11 +420,13 @@ class LocalStorageService {
         lastDate: streak?.lastDate || null
       };
       localStorage.setItem(STORAGE_KEYS.FOCUS_STREAK, JSON.stringify(normalized));
+      this.writeRefused = false;
       emitChange(STORAGE_KEYS.FOCUS_STREAK);
       return normalized;
     } catch (error) {
       console.error('Failed to save focus streak:', error);
-      return { count: 0, lastDate: null };
+      this.writeRefused = error?.name === 'SecurityError';
+      return null;
     }
   }
 
