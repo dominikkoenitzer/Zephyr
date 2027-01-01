@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CalendarPicker } from './calendar-picker';
 
@@ -27,6 +27,8 @@ let container;
 let root;
 
 beforeEach(() => {
+  // A day of another year is shown with its year.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 7, 5, 12) });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -36,6 +38,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.useRealTimers();
 });
 
 const render = (ui) => act(() => root.render(ui));
