@@ -138,6 +138,8 @@ const updateStreak = (endedAt) => {
     }
   }
 
+  // A streak that stays as it is is not written again, so no tab hears a change that is none.
+  if (count === existing.count && day.toDateString() === existing.lastDate) return;
   localStorageService.saveFocusStreak({ count, lastDate: day.toDateString() });
 };
 
@@ -187,7 +189,7 @@ export function finishPhase({
     actedAt: nextStamp(endedAt, stampOf(before), actedAt),
   };
 
-  const kept = localStorageService.saveTimerState({
+  const saveNext = () => localStorageService.saveTimerState({
     timeLeft: next.timeLeft,
     isRunning: next.isRunning,
     isBreak: next.isBreak,
@@ -202,6 +204,7 @@ export function finishPhase({
   });
 
   if (isBreak) {
+    const kept = saveNext();
     // The other tab moved the timer on to focus and gave the chime already.
     if (before?.isBreak === false) return next;
     // A timer the full storage did not take brings the shell back here every second, and once is enough. The Focus
@@ -224,14 +227,21 @@ export function finishPhase({
   const endedIso = new Date(endedAt).toISOString();
   const sessions = localStorageService.getFocusSessions();
   // Two open tabs each see the same session run out, a moment apart. The
-  // second finds it already logged and leaves the log, the streak and the
-  // chime to the first.
-  const alreadyLogged = sessions.some(
+  // second finds it already logged and leaves the log and the chime to the
+  // first; counting the logged session's day again changes nothing, and
+  // mends a streak the first did not get to write.
+  const alreadyLogged = sessions.find(
     (s) => s.type !== 'break' && Math.abs(new Date(s.date).getTime() - endedAt) < SAME_SESSION_MS
   );
-  if (alreadyLogged) return next;
+  // The timer moves on only after the session is logged, so a tab that ends in between leaves it for the next start to finish.
+  if (alreadyLogged) {
+    updateStreak(new Date(alreadyLogged.date).getTime());
+    saveNext();
+    return next;
+  }
   sessions.push({ date: endedIso, duration: logged, type: 'work', task: sessionTask });
   if (!localStorageService.saveFocusSessions(sessions)) {
+    saveNext();
     // The session is not in the log, so nothing may count it or call it saved. A storage too full for the
     // timer itself brings the shell back here every second, and once is enough.
     if (unsavedEnd === endedAt) return next;
@@ -252,6 +262,7 @@ export function finishPhase({
     task: sessionTask,
     completedAt: endedIso,
   });
+  saveNext();
 
   // Only a break that is still ahead is worth announcing. One that already
   // ran out while no one was looking is over, and the next session waits.
