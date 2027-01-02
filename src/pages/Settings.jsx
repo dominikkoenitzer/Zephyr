@@ -41,7 +41,7 @@ const pill = 'rounded-full bg-card px-2.5 py-0.5 text-[12px] font-semibold text-
 function SettingsCardTitle({ icon: Icon, children }) {
   return (
     <CardTitle className="flex items-center gap-3">
-      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
+      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 max-[260px]:hidden items-center justify-center rounded-full bg-primary/10">
         <Icon className="h-[18px] w-[18px] text-primary-strong" />
       </span>
       {children}
@@ -55,12 +55,12 @@ function SettingRow({ icon: Icon, title, description, children, small = false })
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl px-3 py-3 transition-colors hover:bg-accent/60">
       <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
         {Icon && (
-          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-card shadow-(--shadow-sm)">
+          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 max-[260px]:hidden items-center justify-center rounded-full bg-card shadow-(--shadow-sm)">
             <Icon className="h-[18px] w-[18px] text-muted-foreground" />
           </span>
         )}
         <div className="min-w-0">
-          <h3 className={cn('font-semibold text-foreground', small ? 'text-sm' : 'text-[15px]')}>{title}</h3>
+          <h3 className={cn('font-semibold text-foreground max-[260px]:hyphens-auto max-[260px]:wrap-anywhere', small ? 'text-sm' : 'text-[15px]')}>{title}</h3>
           {description && (
             <p className={cn('mt-0.5 text-muted-foreground', small ? 'text-[12px]' : 'text-[13px]')}>{description}</p>
           )}

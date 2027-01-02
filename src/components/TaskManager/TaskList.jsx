@@ -469,7 +469,7 @@ const TaskList = () => {
                   task.description || task.tags?.length ? 'flex' : 'flex sm:hidden'
                 )}
               >
-                <span className="flex items-center gap-1.5 font-semibold tabular-nums sm:hidden">{meta}</span>
+                <span className="flex flex-wrap items-center gap-1.5 font-semibold tabular-nums sm:hidden">{meta}</span>
                 {task.description && <span className="mr-1 truncate text-[13px]">{task.description}</span>}
                 {(task.tags || []).map((tag) => (
                   <button
@@ -763,7 +763,7 @@ const TaskList = () => {
             {/* Completed: collapsed by default; the list is about what is left */}
             {completedTasks.length > 0 && (
               <section className={cn(card, 'p-6')}>
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-4">
                   <button
                     ref={completedToggleRef}
                     type="button"
