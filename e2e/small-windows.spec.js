@@ -64,6 +64,44 @@ test('at 200 percent zoom on a phone the task editor needs no sideways scroll', 
   expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 
+for (const path of ['/tasks', '/settings']) {
+  test(`at 200 percent zoom on a small phone no word on ${path} leaves the window`, async ({ page }) => {
+    await page.setViewportSize({ width: 180, height: 370 });
+    await seed(page);
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const outside = await page.evaluate(() => [...document.querySelectorAll('main h2, main h3, main button, main p, main a, main label')]
+      .filter((el) => {
+        // The filter chips are a row to scroll sideways.
+        if (el.closest('.overflow-x-auto')) return false;
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        return words.getBoundingClientRect().right > document.documentElement.clientWidth;
+      })
+      .map((el) => el.textContent));
+    expect(outside).toEqual([]);
+    if (path === '/settings') {
+      for (const name of ['Sound', 'Tasks', 'Timer']) {
+        const { height } = await page.getByRole('heading', { name, exact: true }).boundingBox();
+        expect(height, name).toBeLessThan(30);
+      }
+    }
+  });
+}
+
+test('at 200 percent zoom on a small phone the preset editor shows its numbers and its buttons whole', async ({ page }) => {
+  await page.setViewportSize({ width: 180, height: 370 });
+  await seed(page);
+  await page.goto('/focus');
+  await page.getByRole('button', { name: /^Edit/ }).first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('#preset-work-time')).toBeVisible();
+  const cut = await dialog.evaluate((el) => [...el.querySelectorAll('input[id^="preset-"], button')]
+    .filter((part) => part.id !== 'preset-name' && part.scrollWidth > part.clientWidth)
+    .map((part) => part.id || part.textContent));
+  expect(cut).toEqual([]);
+});
+
 test('a page opens at its top, and Back returns to the place in the list', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, { tasks: Array.from({ length: 30 }, (_, i) => ({ ...TASKS[4], id: `many-${i}`, title: `Task ${i}` })) });

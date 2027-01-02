@@ -20,7 +20,7 @@ CardHeader.displayName = "CardHeader"
 const CardTitle = React.forwardRef(({ className, ...props }, ref) => (
   <h2
     ref={ref}
-    className={cn("text-[17px] font-semibold leading-tight tracking-[-0.015em] text-foreground", className)}
+    className={cn("text-[17px] font-semibold leading-tight tracking-[-0.015em] text-foreground max-[260px]:hyphens-auto max-[260px]:wrap-anywhere", className)}
     {...props}
   />
 ))

@@ -30,7 +30,7 @@ const PresetSettingsDialog = ({
   onCancel,
 }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="w-[96vw] sm:max-w-3xl max-h-[92vh] scroll-pb-24 overflow-y-auto p-0">
+    <DialogContent className="w-[96vw] sm:max-w-3xl max-h-[92vh] scroll-pb-24 max-[260px]:scroll-pb-36 overflow-y-auto p-0">
       <DialogHeader>
         <div className="px-5 pt-6 pb-2 sm:px-7 sm:pt-7">
           <DialogTitle>Edit timer preset</DialogTitle>
@@ -164,7 +164,7 @@ const PresetSettingsDialog = ({
             </div>
           </div>
 
-          <div className="sticky bottom-0 -mx-5 flex justify-end gap-2 border-t border-border bg-card px-5 pb-1 pt-4 sm:-mx-7 sm:px-7">
+          <div className="sticky bottom-0 -mx-5 flex flex-wrap justify-end gap-2 border-t border-border bg-card px-5 pb-1 pt-4 sm:-mx-7 sm:px-7">
             <Button variant="outline" onClick={onCancel}>
               Cancel
             </Button>

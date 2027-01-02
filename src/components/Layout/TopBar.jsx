@@ -129,7 +129,14 @@ function TopBar({ onSearchClick }) {
             <ThemeIcon className="h-[18px] w-[18px]" />
           </button>
 
-          <div className="relative" ref={notificationContainerRef}>
+          <div
+            className="relative"
+            ref={notificationContainerRef}
+            // Focus that moves on to the page would land under the open panel.
+            onBlur={(event) => {
+              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setShowNotifications(false);
+            }}
+          >
             <button
               ref={bellRef}
               type="button"

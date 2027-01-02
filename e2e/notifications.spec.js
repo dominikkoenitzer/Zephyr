@@ -76,6 +76,18 @@ test.describe('the notification panel', () => {
     await expect(page.getByRole('dialog', { name: 'Full screen timer' })).toHaveCount(0);
   });
 
+  test('the panel closes when Tab leaves it, so the next button is not under it', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'Safari passes over buttons on Tab');
+    await seed(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    await expect(panel(page)).toBeVisible();
+    const inHeader = () => page.evaluate(() => document.querySelector('header').contains(document.activeElement));
+    for (let i = 0; i < 20 && await inHeader(); i += 1) await page.keyboard.press('Tab');
+    expect(await inHeader()).toBe(false);
+    await expect(panel(page)).toHaveCount(0);
+  });
+
   test('the bell says whether the panel is open and which element it controls', async ({ page }) => {
     await seed(page);
     await page.goto('/tasks');
