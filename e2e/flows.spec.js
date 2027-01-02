@@ -322,9 +322,9 @@ test.describe('on a phone', () => {
     const picker = page.getByRole('combobox', { name: 'Task for this session' });
     await picker.click();
     const list = page.getByRole('listbox');
-    await expect(list).toBeVisible();
+    // The list counts as visible one frame before it is placed, while it still lies above the window.
+    await expect(list).toBeInViewport({ ratio: 1 });
     const box = await list.boundingBox();
-    expect(box.y + box.height).toBeLessThanOrEqual(844);
     const last = list.getByRole('option').last();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await expect(async () => {
